@@ -5,3 +5,4 @@ export * from './random.js';
 export * from './format.js';
 export * from './headers.js';
 export * from './profile.js';
+export * from './canary.js';
