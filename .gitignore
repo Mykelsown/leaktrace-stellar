@@ -1,0 +1,28 @@
+# dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# rust
+target/
+contracts/**/test_snapshots/
+
+# env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.stellar/
+
+# local data (private files never go in git)
+data/
+.netlify/
+
+# editors and OS
+.vscode/
+.idea/
+.DS_Store
+*.log

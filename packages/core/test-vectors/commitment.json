@@ -1,0 +1,114 @@
+{
+  "scheme": "leaktrace-commitment-v1",
+  "cases": [
+    {
+      "name": "five customer canaries, counting salt",
+      "salt": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "schema": [
+        {
+          "kind": "name"
+        },
+        {
+          "kind": "phone"
+        },
+        {
+          "kind": "email"
+        },
+        {
+          "kind": "date",
+          "options": {
+            "dayFirst": true
+          }
+        },
+        {
+          "kind": "amount"
+        },
+        {
+          "kind": "category"
+        }
+      ],
+      "rows": [
+        [
+          "Adaeze Okafor",
+          "+234 803 555 0142",
+          "adaeze.okafor@mailbox.ng",
+          "03/04/2024",
+          "₦12,500.00",
+          "Gold"
+        ],
+        [
+          "Tunde  Bakare",
+          "0805-555-0198",
+          "TBakare@Inbox.com",
+          "2023-11-19",
+          "8,040",
+          "silver"
+        ],
+        [
+          "Chioma Eze-Nwosu",
+          "(0809) 555 0177",
+          "chioma.en@post.ng",
+          "19 Jan 2025",
+          "1.250,75",
+          "Gold"
+        ],
+        [
+          "Ibrahim Musa",
+          "+2348025550111",
+          "ibrahim.musa@mailbox.ng",
+          "2022/07/30",
+          "0",
+          "Bronze"
+        ],
+        [
+          "Ngozi Obi",
+          "08125550166",
+          "ngozi_obi@inbox.com",
+          "Feb 28, 2021",
+          "$315.5",
+          "Platinum"
+        ]
+      ],
+      "canonical": [
+        "adaeze okafor\u001f8035550142\u001fadaeze.okafor@mailbox.ng\u001f2024-04-03\u001f12500.00\u001fgold",
+        "tunde bakare\u001f8055550198\u001ftbakare@inbox.com\u001f2023-11-19\u001f8040.00\u001fsilver",
+        "chioma ezenwosu\u001f8095550177\u001fchioma.en@post.ng\u001f2025-01-19\u001f1250.75\u001fgold",
+        "ibrahim musa\u001f8025550111\u001fibrahim.musa@mailbox.ng\u001f2022-07-30\u001f0.00\u001fbronze",
+        "ngozi obi\u001f8125550166\u001fngozi_obi@inbox.com\u001f2021-02-28\u001f315.50\u001fplatinum"
+      ],
+      "digests": [
+        "9a78c4a2f01ef016e1966d670b9b1d19252892cd2bb7357c5645899667fda221",
+        "9275f9dee097284dd07af1d96266905263e511b88ab06db998a8bae51e770c99",
+        "738b584dda40810a45dbe24001f76615241d685743eeed4197a098c052977514",
+        "397ebe2c7fb1e6823758f7478b31f511c64e0a4bc43b98cf3584d685efd676e4",
+        "2218e39e60125714d01dd8732f62421ee9f37de89183cfc7cbcdc39dae3d199a"
+      ],
+      "commitment": "57ab591b5e92d428833b13b26f7bdc862b9c652fd44e0e3fe4fc245aaf23f9f4"
+    },
+    {
+      "name": "single canary, all-ones salt",
+      "salt": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "schema": [
+        {
+          "kind": "id"
+        },
+        {
+          "kind": "text"
+        }
+      ],
+      "rows": [
+        [
+          "AC-0042-77",
+          "Café  Owner"
+        ]
+      ],
+      "canonical": [
+        "ac004277\u001fcafe owner"
+      ],
+      "digests": [
+        "39a003ddc59a1ef6b2ef88e99b3829ef17d9e1e2859d6766fb848fc9e7cb274e"
+      ],
+      "commitment": "b9233e3b4f83a5dd7ffc83f7778b2cb1720805ddae1f4ecad8c7bda9f1c0b679"
+    }
+  ]
+}
