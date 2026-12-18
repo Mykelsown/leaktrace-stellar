@@ -116,6 +116,9 @@ export class CopyService {
     if (!bytes || !bytesEqual(fileHash(bytes), fromHex(record.copyHash))) {
       throw new Error(`license ${licenseId}: stored copy is missing or does not match its hash`);
     }
+    // Everything that can fail happens before the one download is used up.
+    const dataset = await this.repo.getDataset(record.datasetId);
+    const filename = copyFilename(dataset?.name ?? 'dataset', licenseId);
     if (!(await this.repo.markDelivered(licenseId, this.now()))) {
       throw new ApiError(
         410,
@@ -123,7 +126,6 @@ export class CopyService {
         'This copy has already been downloaded. Each copy is served once.',
       );
     }
-    const dataset = await this.repo.getDataset(record.datasetId);
-    return { filename: copyFilename(dataset?.name ?? 'dataset', licenseId), bytes };
+    return { filename, bytes };
   }
 }

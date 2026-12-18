@@ -128,7 +128,11 @@ export class DatasetService {
       );
     }
 
-    if (!(await this.repo.linkDataset(datasetId, draftId))) {
+    // The link is created once; a retry after a failed save finds its own link and finishes.
+    const linked =
+      (await this.repo.linkDataset(datasetId, draftId)) ||
+      (await this.repo.datasetLink(datasetId)) === draftId;
+    if (!linked) {
       throw conflict(
         'already_confirmed',
         `Dataset ${datasetId} is already linked to another draft.`,

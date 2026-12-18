@@ -166,7 +166,11 @@ export class LicenseService {
     if (record.owner !== owner)
       throw forbidden('not_owner', 'This license belongs to another wallet.');
     if (record.chainId !== undefined) {
-      if (record.chainId === licenseId) return summarizeLicense(record);
+      if (record.chainId === licenseId) {
+        // Repeat the last step in case an earlier attempt stopped before it.
+        await this.repo.indexForPartner(record);
+        return summarizeLicense(record);
+      }
       throw conflict(
         'already_confirmed',
         `This draft is already issued as license ${record.chainId}.`,
@@ -191,7 +195,11 @@ export class LicenseService {
       );
     }
 
-    if (!(await this.repo.linkLicense(licenseId, draftId))) {
+    // The link is created once; a retry after a failed save finds its own link and finishes.
+    const linked =
+      (await this.repo.linkLicense(licenseId, draftId)) ||
+      (await this.repo.licenseLink(licenseId)) === draftId;
+    if (!linked) {
       throw conflict(
         'already_confirmed',
         `License ${licenseId} is already linked to another draft.`,

@@ -269,3 +269,16 @@ export async function issueLicense(
   if (confirm.status !== 200) throw new Error(`license confirm failed: ${await confirm.text()}`);
   return draft;
 }
+
+/** Makes the next write to a key matching `pattern` fail once, as a storage outage would. */
+export function failNextWrite(blobs: MemoryBlobs, pattern: RegExp): void {
+  const original = blobs.set.bind(blobs);
+  let failed = false;
+  blobs.set = async (key, value) => {
+    if (!failed && pattern.test(key)) {
+      failed = true;
+      throw new Error(`simulated storage failure on ${key}`);
+    }
+    return original(key, value);
+  };
+}

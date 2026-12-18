@@ -65,6 +65,12 @@ export class Repo {
     return this.store.createJson(`datasets/chain/${chainId}.json`, { draftId });
   }
 
+  /** The draft a chain id is linked to, if any. */
+  async datasetLink(chainId: number): Promise<string | undefined> {
+    return (await this.store.getJson<{ draftId: string }>(`datasets/chain/${chainId}.json`))
+      ?.draftId;
+  }
+
   async getDataset(chainId: number): Promise<DatasetRecord | undefined> {
     const link = await this.store.getJson<{ draftId: string }>(`datasets/chain/${chainId}.json`);
     return link && this.getDatasetDraft(link.draftId);
@@ -132,6 +138,12 @@ export class Repo {
 
   getDelivery(chainId: number): Promise<{ at: number } | undefined> {
     return this.store.getJson<{ at: number }>(`deliveries/${chainId}.json`);
+  }
+
+  /** The draft a chain id is linked to, if any. */
+  async licenseLink(chainId: number): Promise<string | undefined> {
+    return (await this.store.getJson<{ draftId: string }>(`licenses/chain/${chainId}.json`))
+      ?.draftId;
   }
 
   async getLicense(chainId: number): Promise<LicenseRecord | undefined> {
