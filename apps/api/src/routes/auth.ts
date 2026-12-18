@@ -1,5 +1,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
 import { badRequest, unauthorized } from '../errors.js';
+import { jsonBody } from './util.js';
 import type { AuthService, Session } from '../services/auth.js';
 
 export type AuthEnv = { Variables: { session: Session } };
@@ -14,18 +15,6 @@ export function requireSession(auth: AuthService): MiddlewareHandler<AuthEnv> {
     c.set('session', session);
     await next();
   };
-}
-
-async function jsonBody(c: {
-  req: { json: () => Promise<unknown> };
-}): Promise<Record<string, unknown>> {
-  try {
-    const body = await c.req.json();
-    if (body && typeof body === 'object') return body as Record<string, unknown>;
-  } catch {
-    // fall through
-  }
-  throw badRequest('invalid_json', 'Send a JSON object.');
 }
 
 export function authRoutes(auth: AuthService): Hono {

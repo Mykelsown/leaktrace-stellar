@@ -1,5 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { loadConfig, type Config } from '../src/config.js';
+import { Keypair } from '@stellar/stellar-sdk';
+import { pick, randomInt, seededRandom, writeCsv } from '@leaktrace/core';
+import type { Chain, ChainDataset, ChainLicense } from '../src/chain.js';
+import type { BlobStore } from '../src/data/blob-store.js';
+import { EncryptedStore } from '../src/data/encrypted-store.js';
+import { createApp } from '../src/app.js';
 
 export const TEST_CONTRACT = 'CDDX6HACG5GD6A4UXFJ4UT26JEUQHNM2JM6WDEBXI3S2S5STGINPFW34';
 
@@ -12,3 +18,144 @@ export function testConfig(overrides: Record<string, string> = {}): Config {
     ...overrides,
   });
 }
+
+// ------------------------------------------------------------------ test doubles
+
+/** BlobStore in memory, with the same create-once rule as the real adapters. */
+export class MemoryBlobs implements BlobStore {
+  readonly data = new Map<string, Uint8Array>();
+  async get(key: string) {
+    return this.data.get(key);
+  }
+  async set(key: string, value: Uint8Array) {
+    this.data.set(key, value);
+  }
+  async setIfAbsent(key: string, value: Uint8Array) {
+    if (this.data.has(key)) return false;
+    this.data.set(key, value);
+    return true;
+  }
+  async list(prefix: string) {
+    return [...this.data.keys()].filter((k) => k.startsWith(prefix)).sort();
+  }
+}
+
+/** The ledger as a test sets it up; tests write records the way a wallet transaction would. */
+export class FakeChain implements Chain {
+  readonly datasets = new Map<number, ChainDataset>();
+  readonly licenses = new Map<number, ChainLicense>();
+  readonly reports = new Map<string, number>();
+  async getDataset(id: number) {
+    return this.datasets.get(id);
+  }
+  async getLicense(id: number) {
+    return this.licenses.get(id);
+  }
+  async findLicense(datasetId: number, partner: string) {
+    for (const l of this.licenses.values())
+      if (l.datasetId === datasetId && l.partner === partner) return l.id;
+    return undefined;
+  }
+  async findReport(licenseId: number, evidenceHash: string) {
+    return this.reports.get(`${licenseId}:${evidenceHash}`);
+  }
+}
+
+const FIRST = [
+  'Adaeze',
+  'Tunde',
+  'Chioma',
+  'Ibrahim',
+  'Ngozi',
+  'Emeka',
+  'Funke',
+  'Musa',
+  'Kemi',
+  'Obinna',
+];
+const LAST = [
+  'Okafor',
+  'Bakare',
+  'Eze',
+  'Bello',
+  'Obi',
+  'Adeyemi',
+  'Balogun',
+  'Nwosu',
+  'Okeke',
+  'Lawal',
+];
+const CITIES = ['Lagos', 'Abuja', 'Ibadan', 'Kano', 'Enugu', 'Port Harcourt'];
+
+/** A synthetic customer CSV (no real people), seeded so tests are repeatable. */
+export function customersCsv(rows = 60, seed = 7): string {
+  const rng = seededRandom(seed);
+  const out = [['Customer ID', 'Full Name', 'Email', 'Phone', 'City', 'Balance']];
+  for (let i = 0; i < rows; i++) {
+    const first = pick(rng, FIRST);
+    const last = pick(rng, LAST);
+    out.push([
+      `CUS-${String(10000 + i)}`,
+      `${first} ${last}`,
+      `${first}.${last}${i}@example.com`.toLowerCase(),
+      `080${String(randomInt(rng, 10000000, 99999999))}`,
+      pick(rng, CITIES),
+      `${randomInt(rng, 100, 99999)}.${String(randomInt(rng, 0, 99)).padStart(2, '0')}`,
+    ]);
+  }
+  return writeCsv(out);
+}
+
+/** An app over in-memory storage and a fake chain, plus helpers to act as a wallet. */
+export function testApp() {
+  const config = testConfig();
+  const blobs = new MemoryBlobs();
+  const chain = new FakeChain();
+  let clock = 1_766_000_000;
+  const app = createApp({
+    config,
+    store: new EncryptedStore(blobs, config.dataKey),
+    chain,
+    now: () => clock,
+    log: () => {},
+  });
+
+  async function signIn(kp = Keypair.random()) {
+    const post = (path: string, body: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        body: JSON.stringify(body),
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const { challenge, message } = (await (
+      await post('/api/auth/challenge', { address: kp.publicKey() })
+    ).json()) as {
+      challenge: string;
+      message: string;
+    };
+    const signature = Buffer.from(kp.signMessage(message)).toString('base64');
+    const { token } = (await (await post('/api/auth/verify', { challenge, signature })).json()) as {
+      token: string;
+    };
+    const auth = { Authorization: `Bearer ${token}` };
+    return {
+      address: kp.publicKey(),
+      get: (path: string) => app.request(path, { headers: auth }),
+      post: (path: string, body: unknown) =>
+        app.request(path, {
+          method: 'POST',
+          body: JSON.stringify(body),
+          headers: { ...auth, 'Content-Type': 'application/json' },
+        }),
+      upload: (path: string, fields: Record<string, string | Blob>) => {
+        const form = new FormData();
+        for (const [k, v] of Object.entries(fields)) form.append(k, v);
+        return app.request(path, { method: 'POST', body: form, headers: auth });
+      },
+    };
+  }
+
+  return { app, config, blobs, chain, signIn, tick: (s: number) => (clock += s), now: () => clock };
+}
+
+export type Wallet = Awaited<ReturnType<ReturnType<typeof testApp>['signIn']>>;

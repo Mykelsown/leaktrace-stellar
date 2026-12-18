@@ -6,8 +6,13 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Config } from './config.js';
 import { ApiError } from './errors.js';
+import { contractChain, type Chain } from './chain.js';
+import { createStore, type EncryptedStore } from './data/index.js';
+import { Repo } from './data/repo.js';
 import { authRoutes, requireSession } from './routes/auth.js';
+import { datasetRoutes } from './routes/datasets.js';
 import { AuthService } from './services/auth.js';
+import { DatasetService } from './services/datasets.js';
 
 export interface Deps {
   config: Config;
@@ -15,6 +20,10 @@ export interface Deps {
   log?: (message: string, error: unknown) => void;
   /** Clock in Unix seconds, for tests. */
   now?: () => number;
+  /** Defaults to the store chosen by STORAGE. */
+  store?: EncryptedStore;
+  /** Defaults to the contract over RPC. */
+  chain?: Chain;
 }
 
 export function createApp(deps: Deps): Hono {
@@ -48,9 +57,14 @@ export function createApp(deps: Deps): Hono {
     c.json({ ok: true, network: deps.config.network, contractId: deps.config.contractId }),
   );
 
-  const auth = new AuthService(deps.config.sessionSecret, deps.now);
+  const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
+  const repo = new Repo(deps.store ?? createStore(deps.config));
+  const chain = deps.chain ?? contractChain(deps.config);
+  const auth = new AuthService(deps.config.sessionSecret, now);
+  const datasets = new DatasetService(repo, chain, now);
   app.route('/api/auth', authRoutes(auth));
   app.get('/api/me', requireSession(auth), (c) => c.json(c.get('session')));
+  app.route('/api/datasets', datasetRoutes(auth, datasets, deps.config.maxUploadBytes));
 
   return app;
 }
