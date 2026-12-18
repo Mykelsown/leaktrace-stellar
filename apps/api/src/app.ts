@@ -3,7 +3,10 @@
  * services, and only the data layer touches storage.
  */
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
 import type { Config } from './config.js';
 import { ApiError } from './errors.js';
 import { contractChain, type Chain } from './chain.js';
@@ -20,6 +23,14 @@ import { CopyService } from './services/copies.js';
 import { LeakCheckService } from './services/leak-check.js';
 import { LicenseService } from './services/licenses.js';
 import { ReportService } from './services/reports.js';
+
+/** Room for multipart boundaries and form fields around an upload of the maximum size. */
+const BODY_OVERHEAD_BYTES = 64 * 1024;
+
+export function tooLarge(maxUploadBytes: number) {
+  const mb = Math.floor(maxUploadBytes / 1024 / 1024);
+  return { error: { code: 'file_too_large', message: `Files up to ${mb} MB are accepted.` } };
+}
 
 export interface Deps {
   config: Config;
@@ -41,6 +52,16 @@ export function createApp(deps: Deps): Hono {
     '*',
     cors({ origin: deps.config.corsOrigins, allowHeaders: ['Authorization', 'Content-Type'] }),
   );
+  // Standard hardening headers. Cross-origin reads stay governed by CORS above.
+  app.use('*', secureHeaders({ crossOriginResourcePolicy: false }));
+  // Refuse oversized requests while they stream in, before anything is buffered.
+  app.use(
+    '*',
+    bodyLimit({
+      maxSize: deps.config.maxUploadBytes + BODY_OVERHEAD_BYTES,
+      onError: (c) => c.json(tooLarge(deps.config.maxUploadBytes), 413),
+    }),
+  );
 
   app.onError((error, c) => {
     if (error instanceof ApiError) {
@@ -48,6 +69,10 @@ export function createApp(deps: Deps): Hono {
         { error: { code: error.code, message: error.message, ...error.details } },
         error.status,
       );
+    }
+    if (error instanceof HTTPException) {
+      const message = error.message || 'The request could not be processed.';
+      return c.json({ error: { code: 'bad_request', message } }, error.status);
     }
     log(`${c.req.method} ${c.req.path} failed`, error);
     return c.json(

@@ -55,4 +55,27 @@ describe('app', () => {
       error: { code: 'not_found', message: 'No such endpoint.' },
     });
   });
+
+  it('sends hardening headers', async () => {
+    const res = await app.request('/api/health');
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
+    expect(res.headers.get('X-Frame-Options')).toBe('SAMEORIGIN');
+    expect(res.headers.get('Strict-Transport-Security')).toMatch(/max-age=/);
+  });
+
+  it('refuses oversized requests before reading them', async () => {
+    const small = createApp({
+      config: testConfig({ MAX_UPLOAD_BYTES: String(1024 * 1024) }),
+      log: () => {},
+    });
+    const res = await small.request('/api/leak-check', {
+      method: 'POST',
+      body: new Uint8Array(1024 * 1024 + 70 * 1024),
+      headers: { 'Content-Type': 'text/csv' },
+    });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({
+      error: { code: 'file_too_large', message: 'Files up to 1 MB are accepted.' },
+    });
+  });
 });
