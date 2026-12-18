@@ -17,8 +17,10 @@ contracts/**/test_snapshots/
 *.key
 .stellar/
 
-# local data (private files never go in git)
-data/
+# local data folders (private files never go in git); anchored so source folders named
+# data, like apps/api/src/data, are still tracked
+/data/
+apps/api/data/
 .netlify/
 
 # editors and OS
