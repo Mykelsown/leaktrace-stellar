@@ -11,7 +11,10 @@
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
+    "build:libs": "npm run build -w @leaktrace/core -w @leaktrace/contract-client",
+    "pretest": "npm run build:libs",
     "test": "npm run test --workspaces --if-present",
+    "pretypecheck": "npm run build:libs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write . && eslint --fix .",
