@@ -11,8 +11,10 @@ import { createStore, type EncryptedStore } from './data/index.js';
 import { Repo } from './data/repo.js';
 import { authRoutes, requireSession } from './routes/auth.js';
 import { datasetRoutes } from './routes/datasets.js';
+import { licenseRoutes } from './routes/licenses.js';
 import { AuthService } from './services/auth.js';
 import { DatasetService } from './services/datasets.js';
+import { LicenseService } from './services/licenses.js';
 
 export interface Deps {
   config: Config;
@@ -62,9 +64,11 @@ export function createApp(deps: Deps): Hono {
   const chain = deps.chain ?? contractChain(deps.config);
   const auth = new AuthService(deps.config.sessionSecret, now);
   const datasets = new DatasetService(repo, chain, now);
+  const licenses = new LicenseService(repo, chain, now);
   app.route('/api/auth', authRoutes(auth));
   app.get('/api/me', requireSession(auth), (c) => c.json(c.get('session')));
   app.route('/api/datasets', datasetRoutes(auth, datasets, deps.config.maxUploadBytes));
+  app.route('/api', licenseRoutes(auth, licenses));
 
   return app;
 }

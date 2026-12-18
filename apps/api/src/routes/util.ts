@@ -22,6 +22,12 @@ export function parseId(value: unknown, what: string): number {
   return n;
 }
 
+/** A draft id (32 hex characters) from a path, or a 400. */
+export function parseDraftId(value: string): string {
+  if (!/^[0-9a-f]{32}$/.test(value)) throw badRequest('invalid_id', 'Unknown draft id.');
+  return value;
+}
+
 /** The uploaded file from a multipart form field, within the size limit. */
 export async function uploadedFile(
   c: Context,

@@ -159,3 +159,69 @@ export function testApp() {
 }
 
 export type Wallet = Awaited<ReturnType<ReturnType<typeof testApp>['signIn']>>;
+
+type TestApp = ReturnType<typeof testApp>;
+
+/** Uploads a dataset, puts it on the fake ledger and confirms it. Returns its chain id. */
+export async function registerDataset(
+  t: TestApp,
+  owner: Wallet,
+  datasetId = 1,
+  csv = customersCsv(),
+) {
+  const form = { name: 'Customers 2026', file: new File([csv], 'customers.csv') };
+  const draft = (await (await owner.upload('/api/datasets', form)).json()) as {
+    draftId: string;
+    name: string;
+    rowCount: number;
+    fileHash: string;
+  };
+  t.chain.datasets.set(datasetId, {
+    id: datasetId,
+    owner: owner.address,
+    name: draft.name,
+    rowCount: draft.rowCount,
+    fileHash: draft.fileHash,
+  });
+  const res = await owner.post(`/api/datasets/drafts/${draft.draftId}/confirm`, { datasetId });
+  if (res.status !== 200) throw new Error(`confirm failed: ${await res.text()}`);
+  return datasetId;
+}
+
+export interface LicenseDraft {
+  draftId: string;
+  licenseId?: number;
+  datasetId: number;
+  partner: string;
+  label: string;
+  commitment: string;
+  copyHash: string;
+  canaryCount: number;
+}
+
+/** Prepares a license, mirrors issue_license on the fake ledger and confirms it. */
+export async function issueLicense(
+  t: TestApp,
+  owner: Wallet,
+  datasetId: number,
+  partner: string,
+  licenseId: number,
+  label = 'Courier Co',
+) {
+  const res = await owner.post(`/api/datasets/${datasetId}/licenses`, { partner, label });
+  if (res.status !== 201) throw new Error(`license draft failed: ${await res.text()}`);
+  const draft = (await res.json()) as LicenseDraft;
+  t.chain.licenses.set(licenseId, {
+    id: licenseId,
+    datasetId,
+    partner,
+    label: draft.label,
+    commitment: draft.commitment,
+    copyHash: draft.copyHash,
+    canaryCount: draft.canaryCount,
+    status: 'Active',
+  });
+  const confirm = await owner.post(`/api/licenses/drafts/${draft.draftId}/confirm`, { licenseId });
+  if (confirm.status !== 200) throw new Error(`license confirm failed: ${await confirm.text()}`);
+  return draft;
+}

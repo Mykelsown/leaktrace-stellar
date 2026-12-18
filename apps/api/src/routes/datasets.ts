@@ -3,7 +3,7 @@ import { badRequest } from '../errors.js';
 import type { AuthService } from '../services/auth.js';
 import type { DatasetService } from '../services/datasets.js';
 import { requireSession, type AuthEnv } from './auth.js';
-import { jsonBody, parseId, uploadedFile } from './util.js';
+import { jsonBody, parseDraftId, parseId, uploadedFile } from './util.js';
 
 export function datasetRoutes(auth: AuthService, datasets: DatasetService, maxUploadBytes: number) {
   const app = new Hono<AuthEnv>();
@@ -21,8 +21,7 @@ export function datasetRoutes(auth: AuthService, datasets: DatasetService, maxUp
   app.post('/drafts/:draftId/confirm', async (c) => {
     const body = await jsonBody(c);
     const datasetId = parseId(body.datasetId, 'datasetId');
-    const draftId = c.req.param('draftId');
-    if (!/^[0-9a-f]{32}$/.test(draftId)) throw badRequest('invalid_id', 'Unknown draft id.');
+    const draftId = parseDraftId(c.req.param('draftId'));
     return c.json(await datasets.confirm(c.get('session').address, draftId, datasetId));
   });
 
