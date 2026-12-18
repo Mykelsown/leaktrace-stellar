@@ -216,7 +216,17 @@ function genId(rng: Random, real: readonly string[]): string {
       .map((v) => v.match(/\d+/g))
       .filter((m): m is RegExpMatchArray => m?.length === 1 && m[0].length === width)
       .map((m) => Number(m[0]));
-    const n = randomInt(rng, Math.min(...numbers), Math.max(...numbers));
+    let lo = Math.min(...numbers);
+    let hi = Math.max(...numbers);
+    // Dense, sequential ids (1, 2, 3...) leave no free number in range, so reach a little
+    // past either end, as new records would, while keeping the same number of digits.
+    if (new Set(numbers).size / (hi - lo + 1) > 0.9) {
+      const extra = Math.max(10, Math.ceil(numbers.length * 0.1));
+      const above = Math.min(10 ** width - 1, hi + extra) - hi;
+      hi += above;
+      lo = Math.max(0, lo - (extra - above));
+    }
+    const n = randomInt(rng, lo, hi);
     return template.replace(/\d+/, String(n).padStart(width, '0'));
   }
   return template.replace(/\d/g, () => String(randomInt(rng, 0, 9)));

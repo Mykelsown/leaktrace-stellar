@@ -84,6 +84,42 @@ describe('generateCanaries', () => {
   });
 });
 
+describe('generateCanaries with dense sequential ids', () => {
+  /** Every row numbered in order with no gaps, as many real exports are. */
+  const dense = (width: number, start: number, n: number): Row[] => [
+    rows[0]!,
+    ...body.slice(0, n).map((row, i) => {
+      const copy = [...row];
+      copy[col('Customer ID')] = `CUS-${String(start + i).padStart(width, '0')}`;
+      return copy;
+    }),
+  ];
+
+  it('picks unused ids just outside the range, in the same format', () => {
+    const file = dense(6, 10000, 60);
+    const p = profileDataset(file);
+    const used = new Set(file.slice(1).map((r) => r[col('Customer ID')]));
+    for (const row of generateCanaries(p, file, { rng: seededRandom(5) })) {
+      const id = row[col('Customer ID')]!;
+      expect(id).toMatch(/^CUS-\d{6}$/);
+      expect(used.has(id)).toBe(false);
+      const n = Number(id.slice(4));
+      expect(n).toBeGreaterThanOrEqual(10000 - 10);
+      expect(n).toBeLessThanOrEqual(10059 + 10);
+    }
+  });
+
+  it('reaches below the range when the digits are used up', () => {
+    const file = dense(2, 40, 60);
+    const p = profileDataset(file);
+    for (const row of generateCanaries(p, file, { rng: seededRandom(6) })) {
+      const n = Number(row[col('Customer ID')]!.slice(4));
+      expect(n).toBeGreaterThanOrEqual(30);
+      expect(n).toBeLessThan(40);
+    }
+  });
+});
+
 describe('validateCanary', () => {
   const good = generateCanaries(profile, rows, { count: 1, rng: seededRandom(5) })[0]!;
   const withValue = (header: string, value: string) => {
