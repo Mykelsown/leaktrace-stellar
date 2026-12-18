@@ -6,11 +6,15 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Config } from './config.js';
 import { ApiError } from './errors.js';
+import { authRoutes, requireSession } from './routes/auth.js';
+import { AuthService } from './services/auth.js';
 
 export interface Deps {
   config: Config;
   /** Private error log. Defaults to console.error. */
   log?: (message: string, error: unknown) => void;
+  /** Clock in Unix seconds, for tests. */
+  now?: () => number;
 }
 
 export function createApp(deps: Deps): Hono {
@@ -43,6 +47,10 @@ export function createApp(deps: Deps): Hono {
   app.get('/api/health', (c) =>
     c.json({ ok: true, network: deps.config.network, contractId: deps.config.contractId }),
   );
+
+  const auth = new AuthService(deps.config.sessionSecret, deps.now);
+  app.route('/api/auth', authRoutes(auth));
+  app.get('/api/me', requireSession(auth), (c) => c.json(c.get('session')));
 
   return app;
 }
