@@ -61,6 +61,7 @@ export class FakeChain implements Chain {
   }
 }
 
+// Large enough pools that unrelated test files do not share people by chance.
 const FIRST = [
   'Adaeze',
   'Tunde',
@@ -72,6 +73,26 @@ const FIRST = [
   'Musa',
   'Kemi',
   'Obinna',
+  'Zainab',
+  'Segun',
+  'Amaka',
+  'Yusuf',
+  'Bisi',
+  'Chidi',
+  'Halima',
+  'Femi',
+  'Ifeoma',
+  'Sani',
+  'Uche',
+  'Aisha',
+  'Kunle',
+  'Nkechi',
+  'Bola',
+  'Tobi',
+  'Hauwa',
+  'Dayo',
+  'Ebere',
+  'Lanre',
 ];
 const LAST = [
   'Okafor',
@@ -84,18 +105,41 @@ const LAST = [
   'Nwosu',
   'Okeke',
   'Lawal',
+  'Afolabi',
+  'Ibekwe',
+  'Danjuma',
+  'Ogunleye',
+  'Umeh',
+  'Abubakar',
+  'Oyelaran',
+  'Chukwu',
+  'Ajayi',
+  'Garba',
+  'Onyeka',
+  'Salami',
+  'Ekwueme',
+  'Idowu',
+  'Mohammed',
+  'Anyanwu',
+  'Olatunji',
+  'Okoro',
+  'Yakubu',
+  'Fashola',
 ];
 const CITIES = ['Lagos', 'Abuja', 'Ibadan', 'Kano', 'Enugu', 'Port Harcourt'];
 
-/** A synthetic customer CSV (no real people), seeded so tests are repeatable. */
-export function customersCsv(rows = 60, seed = 7): string {
+/**
+ * A synthetic customer CSV (no real people), seeded so tests are repeatable. Ids are
+ * dense and sequential (PREFIX-10000, PREFIX-10001...), as in many real exports.
+ */
+export function customersCsv(rows = 60, seed = 7, idPrefix = 'CUS'): string {
   const rng = seededRandom(seed);
   const out = [['Customer ID', 'Full Name', 'Email', 'Phone', 'City', 'Balance']];
   for (let i = 0; i < rows; i++) {
     const first = pick(rng, FIRST);
     const last = pick(rng, LAST);
     out.push([
-      `CUS-${String(10000 + i)}`,
+      `${idPrefix}-${String(10000 + i)}`,
       `${first} ${last}`,
       `${first}.${last}${i}@example.com`.toLowerCase(),
       `080${String(randomInt(rng, 10000000, 99999999))}`,

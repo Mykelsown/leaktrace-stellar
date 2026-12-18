@@ -37,22 +37,29 @@ async function setup() {
   return { t, owner, drafts, copyOf, recordOf, check };
 }
 
-/** What a leaker might do: drop the header, reorder columns, drop and shuffle rows. */
-function disguise(csv: string): string {
+/**
+ * What a leaker might do: drop the header, reorder columns, drop and shuffle rows. Returns
+ * the disguised file and how many canaries survived the row drop.
+ */
+function disguise(csv: string, canaries: string[][]): { leaked: string; survived: number } {
   const [, ...body] = parseCsv(csv);
   const order = [3, 1, 5, 0, 2, 4];
-  const rng = seededRandom(3);
-  const kept = shuffle(rng, body).slice(0, Math.floor(body.length * 0.8));
-  return writeCsv(
-    kept.map((row) => order.map((i) => row[i]!)),
-    ';',
-  );
+  const kept = shuffle(seededRandom(3), body).slice(0, Math.floor(body.length * 0.8));
+  const isCanary = (row: string[]) => canaries.some((c) => c.join('\u0000') === row.join('\u0000'));
+  return {
+    leaked: writeCsv(
+      kept.map((row) => order.map((i) => row[i]!)),
+      ';',
+    ),
+    survived: kept.filter(isCanary).length,
+  };
 }
 
 describe('public leak check', () => {
   it('traces a disguised leak to the partner whose copy it was, without a wallet', async () => {
     const { t, drafts, copyOf, recordOf, check } = await setup();
-    const leaked = disguise(await copyOf(1));
+    const record = await recordOf(1);
+    const { leaked, survived } = disguise(await copyOf(1), record.canaries);
     const before = [...t.blobs.data.keys()];
 
     const res = await check(leaked);
@@ -60,6 +67,7 @@ describe('public leak check', () => {
     const body = (await res.json()) as PublicLeakCheck;
     expect(body.datasetsChecked).toBe(1);
     expect(body.fileHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(survived).toBeGreaterThanOrEqual(1);
     expect(body.matches.length).toBeGreaterThanOrEqual(1);
     const [top] = body.matches;
     expect(top).toMatchObject({
@@ -70,8 +78,10 @@ describe('public leak check', () => {
     });
     expect(top!.partner).toBe(drafts[1]!.partner);
     expect(top!.total).toBe(5);
-    expect(top!.matched).toBeGreaterThanOrEqual(3);
-    expect(top!.confidenceBps).toBeGreaterThan(9000);
+    // Canary positions are random, so the row drop removes a varying number of them.
+    // Every canary still in the file must be found.
+    expect(top!.matched).toBe(survived);
+    if (survived >= 2) expect(top!.confidenceBps).toBeGreaterThan(9000);
     expect(body.matches.filter((m) => m.licenseId !== 11)).toEqual([]);
     expect(top!.mapping.map((m) => [m.leakedColumn, m.masterHeader])).toContainEqual([
       1,
@@ -86,7 +96,7 @@ describe('public leak check', () => {
     for (const key of ['row', 'found', 'matchedIndices', 'canaries', 'canonical', 'salt']) {
       expect(text).not.toContain(`"${key}"`);
     }
-    for (const canary of (await recordOf(1)).canaries) {
+    for (const canary of record.canaries) {
       for (const value of canary) expect(text).not.toContain(value);
     }
   });
@@ -96,7 +106,7 @@ describe('public leak check', () => {
     const clean = (await (await check(customersCsv())).json()) as PublicLeakCheck;
     expect(clean.matches).toEqual([]);
     expect(clean.dataRows).toBe(60);
-    const unrelated = (await (await check(customersCsv(40, 99))).json()) as PublicLeakCheck;
+    const unrelated = (await (await check(customersCsv(40, 99, 'ACC'))).json()) as PublicLeakCheck;
     expect(unrelated.matches).toEqual([]);
   });
 
@@ -105,7 +115,7 @@ describe('public leak check', () => {
     const other = await t.signIn();
     const otherCsv = writeCsv([
       ['Patient Ref', 'Patient Name', 'Contact Phone', 'Ward'],
-      ...parseCsv(customersCsv(30, 5))
+      ...parseCsv(customersCsv(30, 5, 'PAT'))
         .slice(1)
         .map((r) => [r[0]!, r[1]!, r[3]!, r[4]!]),
     ]);
