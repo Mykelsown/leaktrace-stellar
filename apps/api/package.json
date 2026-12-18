@@ -1,0 +1,25 @@
+{
+  "name": "@leaktrace/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "LeakTrace service: private storage, canary generation, claims and leak checks",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16",
+    "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.13",
+    "@leaktrace/contract-client": "0.1.0",
+    "@leaktrace/core": "0.1.0",
+    "@netlify/blobs": "11.1.15",
+    "@stellar/stellar-sdk": "17.4.0",
+    "hono": "5.0.3"
+  }
+}

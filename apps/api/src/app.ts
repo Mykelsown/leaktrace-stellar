@@ -1,0 +1,48 @@
+/**
+ * The HTTP app. Handlers only parse input and shape output; the work happens in
+ * services, and only the data layer touches storage.
+ */
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import type { Config } from './config.js';
+import { ApiError } from './errors.js';
+
+export interface Deps {
+  config: Config;
+  /** Private error log. Defaults to console.error. */
+  log?: (message: string, error: unknown) => void;
+}
+
+export function createApp(deps: Deps): Hono {
+  const app = new Hono();
+  const log = deps.log ?? ((message, error) => console.error(message, error));
+
+  app.use(
+    '*',
+    cors({ origin: deps.config.corsOrigins, allowHeaders: ['Authorization', 'Content-Type'] }),
+  );
+
+  app.onError((error, c) => {
+    if (error instanceof ApiError) {
+      return c.json(
+        { error: { code: error.code, message: error.message, ...error.details } },
+        error.status,
+      );
+    }
+    log(`${c.req.method} ${c.req.path} failed`, error);
+    return c.json(
+      {
+        error: { code: 'internal', message: 'Something went wrong on our side. Please try again.' },
+      },
+      500,
+    );
+  });
+
+  app.notFound((c) => c.json({ error: { code: 'not_found', message: 'No such endpoint.' } }, 404));
+
+  app.get('/api/health', (c) =>
+    c.json({ ok: true, network: deps.config.network, contractId: deps.config.contractId }),
+  );
+
+  return app;
+}
