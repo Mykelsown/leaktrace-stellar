@@ -12,7 +12,7 @@ import { fileHash, toHex } from './commitment.js';
 import { detectDelimiter, parseCsv, type Row } from './csv.js';
 import { IDENTIFYING_KINDS } from './canary.js';
 import { mapColumns, referenceValues, type ColumnMapping } from './mapping.js';
-import { FIELD_SEPARATOR, normalizeValue } from './normalize.js';
+import { FIELD_SEPARATOR, normalizeValue, type ColumnKind } from './normalize.js';
 import type { DatasetProfile } from './profile.js';
 
 /** One license's canaries, in canonical form, as the owner's service stores them. */
@@ -30,6 +30,8 @@ export interface FoundCanary {
   /** Mapped columns whose values matched. */
   fields: number;
   mappedFields: number;
+  /** Conclusive on its own; a weak find only counts alongside another find. */
+  strong: boolean;
 }
 
 export interface LicenseMatch {
@@ -49,6 +51,31 @@ export interface LeakCheckResult {
   mappings: ColumnMapping[];
   /** Licenses with at least one canary found, most confident first. */
   matches: LicenseMatch[];
+}
+
+/**
+ * How much one row matching a canary proves. Name and email describe the same person (emails
+ * are built from names), so together they are one signal; phones and ids are random digits
+ * and identify on their own. A real person in an unrelated file can share a canary's name,
+ * city and even email address, so:
+ *   strong: two independent identifiers (person, phone, id) match, or a phone or id matches
+ *           along with at least three fields and 60% of the mapped columns;
+ *   weak:   an email, phone or id matches along with at least two fields and 60% of the
+ *           mapped columns;
+ * and names, cities or other low-information fields alone never count.
+ */
+export function evidence(
+  hits: ReadonlySet<ColumnKind>,
+  matched: number,
+  mappedFields: number,
+): 'strong' | 'weak' | undefined {
+  const person = hits.has('name') || hits.has('email');
+  const specific = hits.has('phone') || hits.has('id');
+  const groups = Number(person) + Number(hits.has('phone')) + Number(hits.has('id'));
+  const share = mappedFields === 0 ? 0 : matched / mappedFields;
+  if (groups >= 2 || (specific && matched >= 3 && share >= 0.6)) return 'strong';
+  if ((specific || hits.has('email')) && matched >= 2 && share >= 0.6) return 'weak';
+  return undefined;
 }
 
 /** How conclusive one canary is when every mapped column matches. */
@@ -127,18 +154,24 @@ export function checkLeak(input: LeakCheckInput): LeakCheckResult {
       const [l, k] = candidate.split(':').map(Number) as [number, number];
       const fields = canaryFields[l]![k]!;
       let matched = 0;
-      let identifyingMatched = 0;
+      const hits = new Set<ColumnKind>();
       for (const m of mappings) {
         if (canonical.get(m.master) !== fields[m.master]) continue;
         matched++;
-        if (IDENTIFYING_KINDS.includes(m.kind)) identifyingMatched++;
+        hits.add(m.kind);
       }
-      const share = matched / mappings.length;
-      const isFound = identifyingMatched >= 2 || share >= 0.6 || matched === mappings.length;
-      if (!isFound) continue;
+      const strength = evidence(hits, matched, mappings.length);
+      if (strength === undefined) continue;
+      const strong = strength === 'strong';
       const previous = best.get(candidate);
-      if (!previous || matched > previous.fields) {
-        best.set(candidate, { index: k, row: r, fields: matched, mappedFields: mappings.length });
+      if (!previous || matched > previous.fields || (strong && !previous.strong)) {
+        best.set(candidate, {
+          index: k,
+          row: r,
+          fields: matched,
+          mappedFields: mappings.length,
+          strong,
+        });
       }
     }
   });
@@ -149,7 +182,8 @@ export function checkLeak(input: LeakCheckInput): LeakCheckResult {
       .filter(([key]) => key.startsWith(`${l}:`))
       .map(([, f]) => f)
       .sort((a, b) => a.index - b.index);
-    if (found.length === 0) return;
+    // One weak find can be a coincidence; it counts only alongside another find.
+    if (!found.some((f) => f.strong) && found.length < 2) return;
     const match: LicenseMatch = {
       licenseId: license.licenseId,
       found,

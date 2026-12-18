@@ -7,12 +7,20 @@ const check = (file: string) => checkLeak({ file, profile, masterRows: master, l
 
 describe('confidenceBps', () => {
   it('grows with each fully matched canary', () => {
-    const full = (index: number) => ({ index, row: index, fields: 8, mappedFields: 8 });
+    const full = (index: number) => ({
+      index,
+      row: index,
+      fields: 8,
+      mappedFields: 8,
+      strong: true,
+    });
     expect(confidenceBps([])).toBe(0);
     expect(confidenceBps([full(0)])).toBe(8000);
     expect(confidenceBps([full(0), full(1)])).toBe(9600);
     expect(confidenceBps([0, 1, 2, 3].map(full))).toBe(9984);
-    expect(confidenceBps([{ index: 0, row: 0, fields: 4, mappedFields: 8 }])).toBe(4000);
+    expect(confidenceBps([{ index: 0, row: 0, fields: 4, mappedFields: 8, strong: false }])).toBe(
+      4000,
+    );
   });
 });
 

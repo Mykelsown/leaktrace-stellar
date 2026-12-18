@@ -243,6 +243,45 @@ describe('leak check does not blame the wrong partner', () => {
     }
   });
 
+  it('for real people who share a canary name and email address', () => {
+    // Other customers' rows, each given a canary's name and email: a coincidence, not a leak.
+    const rows = courier.canaries.map((canary, i) => {
+      const row = [...master[i + 1]!];
+      row[NAME] = canary[NAME]!;
+      row[EMAIL] = canary[EMAIL]!;
+      return row;
+    });
+    expect(
+      check({ header: [...HEADER], rows: [...rows, ...master.slice(10, 60)] }).matches,
+    ).toEqual([]);
+  });
+
+  it('for a list of names alone, even one holding every canary name', () => {
+    const names = [...courier.canaries, ...master.slice(1, 100)].map((r) => [r[NAME]!]);
+    expect(check({ header: ['Name'], rows: names }).matches).toEqual([]);
+  });
+
+  it('for names and cities alone', () => {
+    const rows = [...courier.canaries, ...master.slice(1, 100)].map((r) => [r[NAME]!, r[CITY]!]);
+    expect(check({ header: ['Name', 'City'], rows }).matches).toEqual([]);
+  });
+
+  it('for a single weak find, while two weak finds do count', () => {
+    const isCanary = (r: Row) =>
+      courier.canaries.some((c) => c.join('\u0000') === r.join('\u0000'));
+    const withCanaries = (n: number): Leak => {
+      const real = DATA.filter((r) => !isCanary(r));
+      return keepColumns([EMAIL, PLAN])({
+        header: [...HEADER],
+        rows: [...real, ...courier.canaries.slice(0, n)],
+      });
+    };
+    expect(check(withCanaries(1)).matches).toEqual([]);
+    const two = check(withCanaries(2)).matches;
+    expect(two.map((m) => [m.label, m.matchedIndices.length])).toEqual([['Courier Co', 2]]);
+    expect(two[0]!.found.every((f) => !f.strong)).toBe(true);
+  });
+
   it('for unrelated data', () => {
     expect(check(mixIn(300, 2)({ rows: [] })).matches).toEqual([]);
   });
