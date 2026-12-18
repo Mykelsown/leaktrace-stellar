@@ -8,3 +8,4 @@ export * from './profile.js';
 export * from './canary.js';
 export * from './copy.js';
 export * from './mapping.js';
+export * from './match.js';
