@@ -5,6 +5,7 @@ import { AuthService, CHALLENGE_TTL_SECONDS, SESSION_TTL_SECONDS } from '../src/
 import { testConfig } from './helpers.js';
 
 const SECRET = 'test-secret-'.repeat(4);
+const ORIGIN = 'https://leaktrace.example';
 
 function clock(start = 1_766_000_000) {
   let t = start;
@@ -21,7 +22,7 @@ function signIn(auth: AuthService, kp: Keypair, encoding: 'base64' | 'hex' = 'ba
 describe('AuthService', () => {
   it('signs in with a SEP-53 wallet signature in base64 or hex', () => {
     const t = clock();
-    const auth = new AuthService(SECRET, t.now);
+    const auth = new AuthService(SECRET, ORIGIN, t.now);
     const kp = Keypair.random();
     const session = signIn(auth, kp);
     expect(session.address).toBe(kp.publicKey());
@@ -33,18 +34,29 @@ describe('AuthService', () => {
     expect(signIn(auth, kp, 'hex').address).toBe(kp.publicKey());
   });
 
-  it('shows the user what they sign', () => {
+  it('shows the user what they sign, naming the website', () => {
     const kp = Keypair.random();
-    const { message } = new AuthService(SECRET).createChallenge(kp.publicKey());
-    expect(message).toMatch(
-      new RegExp(
-        `^LeakTrace sign-in\\nAddress: ${kp.publicKey()}\\nNonce: [0-9a-f]{32}\\nExpires: `,
-      ),
-    );
+    const { message } = new AuthService(SECRET, ORIGIN).createChallenge(kp.publicKey());
+    expect(message.split('\n')).toEqual([
+      'leaktrace.example wants you to sign in to LeakTrace.',
+      'Only sign this on https://leaktrace.example',
+      `Address: ${kp.publicKey()}`,
+      expect.stringMatching(/^Nonce: [0-9a-f]{32}$/),
+      expect.stringMatching(/^Expires: \d{4}-\d{2}-\d{2}T/),
+    ]);
+  });
+
+  it('does not accept a signature over a message for another website', () => {
+    const kp = Keypair.random();
+    const real = new AuthService(SECRET, ORIGIN);
+    const { challenge, message } = real.createChallenge(kp.publicKey());
+    const elsewhere = message.replaceAll('leaktrace.example', 'evil.example');
+    const sig = Buffer.from(kp.signMessage(elsewhere)).toString('base64');
+    expect(() => real.verifyChallenge(challenge, sig)).toThrow(/does not match/);
   });
 
   it('rejects a signature from another key', () => {
-    const auth = new AuthService(SECRET);
+    const auth = new AuthService(SECRET, ORIGIN);
     const { challenge, message } = auth.createChallenge(Keypair.random().publicKey());
     const forged = Buffer.from(Keypair.random().signMessage(message)).toString('base64');
     expect(() => auth.verifyChallenge(challenge, forged)).toThrow(/does not match/);
@@ -53,7 +65,7 @@ describe('AuthService', () => {
 
   it('rejects expired, tampered or foreign challenges', () => {
     const t = clock();
-    const auth = new AuthService(SECRET, t.now);
+    const auth = new AuthService(SECRET, ORIGIN, t.now);
     const kp = Keypair.random();
     const { challenge, message } = auth.createChallenge(kp.publicKey());
     const sig = Buffer.from(kp.signMessage(message)).toString('base64');
@@ -64,7 +76,7 @@ describe('AuthService', () => {
     const tampered = `${Buffer.from(JSON.stringify(swapped)).toString('base64url')}.${mac}`;
     expect(() => auth.verifyChallenge(tampered, sig)).toThrow(/invalid or has expired/);
     expect(() =>
-      new AuthService('other-secret-'.repeat(3), t.now).verifyChallenge(challenge, sig),
+      new AuthService('other-secret-'.repeat(3), ORIGIN, t.now).verifyChallenge(challenge, sig),
     ).toThrow(/invalid or has expired/);
 
     t.advance(CHALLENGE_TTL_SECONDS + 1);
@@ -73,7 +85,7 @@ describe('AuthService', () => {
 
   it('keeps challenges and sessions apart, and expires sessions', () => {
     const t = clock();
-    const auth = new AuthService(SECRET, t.now);
+    const auth = new AuthService(SECRET, ORIGIN, t.now);
     const kp = Keypair.random();
     const { challenge } = auth.createChallenge(kp.publicKey());
     expect(auth.readSession(challenge)).toBeUndefined();
@@ -85,7 +97,7 @@ describe('AuthService', () => {
   });
 
   it('only accepts account addresses', () => {
-    const auth = new AuthService(SECRET);
+    const auth = new AuthService(SECRET, ORIGIN);
     expect(() =>
       auth.createChallenge('CDDX6HACG5GD6A4UXFJ4UT26JEUQHNM2JM6WDEBXI3S2S5STGINPFW34'),
     ).toThrow(/not a Stellar account/);

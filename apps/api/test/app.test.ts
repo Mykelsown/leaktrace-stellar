@@ -20,6 +20,10 @@ describe('config', () => {
     });
     expect(config.dataKey).toHaveLength(32);
     expect(config.corsOrigins).toEqual(['http://localhost:5173']);
+    expect(config.appOrigin).toBe('http://localhost:5173');
+    expect(loadConfig({ ...base, APP_ORIGIN: 'https://leaktrace.netlify.app' }).appOrigin).toBe(
+      'https://leaktrace.netlify.app',
+    );
   });
 
   it('accepts a base64 data key', () => {
@@ -36,6 +40,7 @@ describe('config', () => {
     expect(() => loadConfig({ ...base, NETWORK: 'mainnet' })).toThrow(ConfigError);
     expect(() => loadConfig({ ...base, STORAGE: 's3' })).toThrow(/local or netlify/);
     expect(() => loadConfig({ ...base, PORT: 'abc' })).toThrow(/PORT/);
+    expect(() => loadConfig({ ...base, APP_ORIGIN: 'leaktrace.app/path' })).toThrow(/APP_ORIGIN/);
   });
 });
 

@@ -33,6 +33,8 @@ export class AuthService {
 
   constructor(
     secret: string,
+    /** The web app's origin, named in the message the wallet shows. */
+    private readonly origin: string,
     private readonly now: () => number = () => Math.floor(Date.now() / 1000),
   ) {
     this.challengeKey = createHmac('sha256', secret).update('leaktrace challenge v1').digest();
@@ -59,10 +61,15 @@ export class AuthService {
     }
   }
 
-  /** The exact text the wallet signs. Built from the challenge, never sent back by the client. */
-  static message(payload: Payload): string {
+  /**
+   * The exact text the wallet signs, rebuilt from the challenge (never taken from the
+   * client). It names the website so a signature asked for anywhere else is recognisable
+   * as a phishing attempt, as in Sign-In with Ethereum.
+   */
+  message(payload: Payload): string {
     return [
-      'LeakTrace sign-in',
+      `${new URL(this.origin).host} wants you to sign in to LeakTrace.`,
+      `Only sign this on ${this.origin}`,
       `Address: ${payload.sub}`,
       `Nonce: ${payload.nonce}`,
       `Expires: ${new Date(payload.exp * 1000).toISOString()}`,
@@ -80,7 +87,7 @@ export class AuthService {
     };
     return {
       challenge: this.sign(this.challengeKey, payload),
-      message: AuthService.message(payload),
+      message: this.message(payload),
       expiresAt: payload.exp,
     };
   }
@@ -97,7 +104,7 @@ export class AuthService {
     let valid = false;
     if (raw.length === 64) {
       try {
-        valid = Keypair.fromPublicKey(payload.sub).verifyMessage(AuthService.message(payload), raw);
+        valid = Keypair.fromPublicKey(payload.sub).verifyMessage(this.message(payload), raw);
       } catch {
         valid = false;
       }

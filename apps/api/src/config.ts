@@ -19,6 +19,8 @@ export interface Config {
   dataDir: string;
   maxUploadBytes: number;
   corsOrigins: string[];
+  /** The web app's address, named in every sign-in message so it cannot be reused elsewhere. */
+  appOrigin: string;
 }
 
 export class ConfigError extends Error {
@@ -71,6 +73,15 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError('MAX_UPLOAD_BYTES must be a positive integer');
   }
 
+  const corsOrigins = (env.CORS_ORIGINS?.trim() || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter((o) => o !== '');
+  const appOrigin = env.APP_ORIGIN?.trim() || corsOrigins[0]!;
+  if (!/^https?:\/\/[^/\s]+$/.test(appOrigin)) {
+    throw new ConfigError('APP_ORIGIN must be an origin such as https://example.org');
+  }
+
   return {
     port,
     network,
@@ -82,9 +93,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     storage,
     dataDir: env.DATA_DIR?.trim() || './data',
     maxUploadBytes,
-    corsOrigins: (env.CORS_ORIGINS?.trim() || 'http://localhost:5173')
-      .split(',')
-      .map((o) => o.trim())
-      .filter((o) => o !== ''),
+    corsOrigins,
+    appOrigin,
   };
 }

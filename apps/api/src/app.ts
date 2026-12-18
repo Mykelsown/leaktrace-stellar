@@ -92,7 +92,7 @@ export function createApp(deps: Deps): Hono {
   const now = deps.now ?? (() => Math.floor(Date.now() / 1000));
   const repo = new Repo(deps.store ?? createStore(deps.config));
   const chain = deps.chain ?? contractChain(deps.config);
-  const auth = new AuthService(deps.config.sessionSecret, now);
+  const auth = new AuthService(deps.config.sessionSecret, deps.config.appOrigin, now);
   const datasets = new DatasetService(repo, chain, now);
   const licenses = new LicenseService(repo, chain, now);
   const copies = new CopyService(repo, chain, now);
