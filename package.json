@@ -14,7 +14,10 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write . && eslint --fix .",
-    "vectors": "npm run vectors -w @leaktrace/core"
+    "vectors": "npm run vectors -w @leaktrace/core",
+    "bindings": "stellar contract build && stellar contract bindings typescript --wasm target/wasm32v1-none/release/leaktrace.wasm --output-dir packages/contract-client --overwrite && git checkout -- packages/contract-client/package.json packages/contract-client/tsconfig.json && rm -f packages/contract-client/README.md",
+    "deploy": "scripts/deploy.sh",
+    "smoke": "scripts/smoke.sh"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

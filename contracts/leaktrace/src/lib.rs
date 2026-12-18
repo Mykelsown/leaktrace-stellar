@@ -210,6 +210,9 @@ impl LeakTrace {
 
     /// Files a leak report. The revealed salt and digests must reproduce the license's
     /// commitment. Returns the new report id.
+    ///
+    /// Allowed on revoked licenses: leaks are often found long after a partner's contract
+    /// ends, and revoking must not let an ex-partner off the hook.
     #[allow(clippy::too_many_arguments)]
     pub fn file_report(
         env: Env,

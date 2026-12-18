@@ -4,3 +4,5 @@ target
 coverage
 package-lock.json
 packages/core/test-vectors
+packages/contract-client/src
+deployments

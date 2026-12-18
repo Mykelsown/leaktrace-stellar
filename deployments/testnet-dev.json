@@ -1,0 +1,10 @@
+{
+  "network": "testnet",
+  "name": "dev",
+  "contractId": "CDDX6HACG5GD6A4UXFJ4UT26JEUQHNM2JM6WDEBXI3S2S5STGINPFW34",
+  "wasmHash": "cd0918678e6b10a44bfb0e192c8f069dabddbc2d3852d958da52799c3b256744",
+  "deployer": "GCTBHTEFKLKXXIIVZ5DGJAILS6MVMIOUSYTRZI373ND6WFB5JED6HIBZ",
+  "uploadTx": "ef14e408d2e0ecbf123b8662b3d22c5403e8d2b002c2c03a6162e519d90eefac",
+  "deployTx": "ab2459060ff3de6b962f919e96b7eafbdc3e3f7eb9792dc0505994bf561c9eda",
+  "deployedAt": "2026-12-18T20:31:36Z"
+}
