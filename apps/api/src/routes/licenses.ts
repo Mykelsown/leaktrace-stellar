@@ -2,10 +2,16 @@ import { Hono } from 'hono';
 import { badRequest } from '../errors.js';
 import type { AuthService } from '../services/auth.js';
 import type { LicenseService } from '../services/licenses.js';
+import type { ReportService } from '../services/reports.js';
 import { requireSession, type AuthEnv } from './auth.js';
-import { jsonBody, parseDraftId, parseId } from './util.js';
+import { jsonBody, parseDraftId, parseId, uploadedFile } from './util.js';
 
-export function licenseRoutes(auth: AuthService, licenses: LicenseService) {
+export function licenseRoutes(
+  auth: AuthService,
+  licenses: LicenseService,
+  reports: ReportService,
+  maxUploadBytes: number,
+) {
   const app = new Hono<AuthEnv>();
   // Mounted at /api, so sign-in is required on these paths only, not on every /api route.
   const session = requireSession(auth);
@@ -35,6 +41,23 @@ export function licenseRoutes(auth: AuthService, licenses: LicenseService) {
     const draftId = parseDraftId(c.req.param('draftId'));
     const licenseId = parseId((await jsonBody(c)).licenseId, 'licenseId');
     return c.json(await licenses.confirm(c.get('session').address, draftId, licenseId));
+  });
+
+  /** Owner only: the leaked file in, the file_report arguments out. */
+  app.post('/licenses/:licenseId/report-prep', async (c) => {
+    const licenseId = parseId(c.req.param('licenseId'), 'licenseId');
+    const { bytes, form } = await uploadedFile(c, 'file', maxUploadBytes);
+    const text = (field: string) =>
+      typeof form[field] === 'string' ? (form[field] as string) : '';
+    return c.json(
+      await reports.prepare(
+        c.get('session').address,
+        licenseId,
+        bytes,
+        text('source'),
+        text('note'),
+      ),
+    );
   });
 
   return app;

@@ -19,6 +19,7 @@ import { DatasetService } from './services/datasets.js';
 import { CopyService } from './services/copies.js';
 import { LeakCheckService } from './services/leak-check.js';
 import { LicenseService } from './services/licenses.js';
+import { ReportService } from './services/reports.js';
 
 export interface Deps {
   config: Config;
@@ -71,12 +72,13 @@ export function createApp(deps: Deps): Hono {
   const licenses = new LicenseService(repo, chain, now);
   const copies = new CopyService(repo, chain, now);
   const leakCheck = new LeakCheckService(repo);
+  const reports = new ReportService(repo, chain);
   app.route('/api/auth', authRoutes(auth));
   app.get('/api/me', requireSession(auth), (c) => c.json(c.get('session')));
   app.route('/api/datasets', datasetRoutes(auth, datasets, deps.config.maxUploadBytes));
   app.route('/api/leak-check', leakCheckRoutes(leakCheck, deps.config.maxUploadBytes));
   app.route('/api/partner/licenses', copyRoutes(auth, copies));
-  app.route('/api', licenseRoutes(auth, licenses));
+  app.route('/api', licenseRoutes(auth, licenses, reports, deps.config.maxUploadBytes));
 
   return app;
 }

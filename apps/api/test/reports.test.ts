@@ -1,0 +1,139 @@
+import { Keypair } from '@stellar/stellar-sdk';
+import { commitment, fileHash, fromHex, parseCsv, toHex, writeCsv } from '@leaktrace/core';
+import { describe, expect, it } from 'vitest';
+import { EncryptedStore } from '../src/data/encrypted-store.js';
+import type { LicenseRecord } from '../src/data/repo.js';
+import type { ReportPrep } from '../src/services/reports.js';
+import {
+  customersCsv,
+  issueLicense,
+  registerDataset,
+  testApp,
+  type LicenseDraft,
+} from './helpers.js';
+
+async function setup() {
+  const t = testApp();
+  const owner = await t.signIn();
+  const partnerKey = Keypair.random();
+  const datasetId = await registerDataset(t, owner);
+  const drafts: LicenseDraft[] = [
+    await issueLicense(t, owner, datasetId, partnerKey.publicKey(), 10, 'Courier Co'),
+    await issueLicense(t, owner, datasetId, Keypair.random().publicKey(), 11, 'Credit Bureau'),
+  ];
+  const store = new EncryptedStore(t.blobs, t.config.dataKey);
+  const copyOf = async (i: number) =>
+    new TextDecoder().decode(await store.getBytes(`copies/${drafts[i]!.draftId}.csv`));
+  const recordOf = async (i: number) =>
+    (await store.getJson<LicenseRecord>(`licenses/drafts/${drafts[i]!.draftId}.json`))!;
+  const prep = (
+    who: typeof owner,
+    licenseId: number,
+    csv: string,
+    fields: Record<string, string> = {},
+  ) =>
+    who.upload(`/api/licenses/${licenseId}/report-prep`, {
+      file: new File([csv], 'leak.csv'),
+      ...fields,
+    });
+  return { t, owner, partnerKey, drafts, copyOf, recordOf, prep };
+}
+
+/** The leak: every second data row of the copy, without the header, always with one canary. */
+function leakFrom(copy: string, keep: string[]): string {
+  const [, ...body] = parseCsv(copy);
+  const kept = keep.join('\u0000');
+  return writeCsv(body.filter((row, i) => i % 2 === 0 || row.join('\u0000') === kept));
+}
+
+const errorCode = async (res: Response) =>
+  ((await res.json()) as { error: { code: string } }).error.code;
+
+describe('report preparation', () => {
+  it('returns file_report arguments that reopen the on-chain commitment', async () => {
+    const { t, owner, copyOf, recordOf, prep } = await setup();
+    const record = await recordOf(0);
+    const leaked = leakFrom(await copyOf(0), record.canaries[0]!);
+    const res = await prep(owner, 10, leaked, {
+      source: ' https://paste.example/abc ',
+      note: 'Found on a paste site',
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ReportPrep;
+
+    // What the contract checks (rule 6): the revealed salt and digests rebuild the commitment.
+    const onChain = t.chain.licenses.get(10)!;
+    expect(toHex(commitment(fromHex(body.salt), body.digests.map(fromHex)))).toBe(
+      onChain.commitment,
+    );
+    expect(body.digests).toHaveLength(onChain.canaryCount);
+
+    // Each matched index is a canary that really is in the file.
+    const lines = new Set(parseCsv(leaked).map((r) => r.join('\u0000')));
+    const present = record.canaries.map((c, i) => [i, lines.has(c.join('\u0000'))] as const);
+    expect(body.matchedIndices).toEqual(present.filter(([, p]) => p).map(([i]) => i));
+    expect(body.matched).toBe(body.matchedIndices.length);
+    expect(body).toMatchObject({
+      licenseId: 10,
+      datasetId: 1,
+      label: 'Courier Co',
+      total: 5,
+      revoked: false,
+      evidenceHash: toHex(fileHash(new TextEncoder().encode(leaked))),
+      source: 'https://paste.example/abc',
+      note: 'Found on a paste site',
+    });
+    expect(body.existingReportId).toBeUndefined();
+    expect(body.confidenceBps).toBeGreaterThan(0);
+    expect(body.confidenceBps).toBeLessThanOrEqual(10_000);
+
+    // Canary rows themselves never leave the service.
+    const text = JSON.stringify(body);
+    for (const canary of record.canaries) expect(text).not.toContain(canary[1]!);
+  });
+
+  it('flags a file already reported for this license', async () => {
+    const { t, owner, copyOf, prep } = await setup();
+    const leaked = await copyOf(0);
+    t.chain.reports.set(`10:${toHex(fileHash(new TextEncoder().encode(leaked)))}`, 4);
+    const body = (await (await prep(owner, 10, leaked)).json()) as ReportPrep;
+    expect(body.existingReportId).toBe(4);
+  });
+
+  it('still prepares reports on revoked licenses', async () => {
+    const { t, owner, copyOf, prep } = await setup();
+    t.chain.licenses.set(10, { ...t.chain.licenses.get(10)!, status: 'Revoked' });
+    const res = await prep(owner, 10, await copyOf(0));
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as ReportPrep).revoked).toBe(true);
+  });
+
+  it("refuses a file that holds none of the license's canaries", async () => {
+    const { owner, copyOf, prep } = await setup();
+    const res = await prep(owner, 10, await copyOf(1));
+    expect(res.status).toBe(422);
+    expect(await errorCode(res)).toBe('no_canaries_found');
+    expect(await errorCode(await prep(owner, 10, customersCsv()))).toBe('no_canaries_found');
+  });
+
+  it('is for the dataset owner only, with valid input', async () => {
+    const { t, owner, partnerKey, copyOf, prep } = await setup();
+    const leaked = await copyOf(0);
+    const partner = await t.signIn(partnerKey);
+    expect(await errorCode(await prep(partner, 10, leaked))).toBe('not_owner');
+    expect((await prep(owner, 99, leaked)).status).toBe(404);
+    expect(await errorCode(await prep(owner, 10, leaked, { source: 's'.repeat(201) }))).toBe(
+      'invalid_source',
+    );
+    expect(await errorCode(await prep(owner, 10, leaked, { note: 'n'.repeat(281) }))).toBe(
+      'invalid_note',
+    );
+    const bad = await owner.upload('/api/licenses/10/report-prep', {
+      file: new File([new Uint8Array([0xff])], 'x'),
+    });
+    expect(await errorCode(bad)).toBe('invalid_csv');
+    expect((await t.app.request('/api/licenses/10/report-prep', { method: 'POST' })).status).toBe(
+      401,
+    );
+  });
+});
