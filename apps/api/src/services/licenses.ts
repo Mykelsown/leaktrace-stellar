@@ -199,6 +199,7 @@ export class LicenseService {
     }
     record.chainId = licenseId;
     await this.repo.saveLicense(record);
+    await this.repo.indexForPartner(record);
     return summarizeLicense(record);
   }
 
