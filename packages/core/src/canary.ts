@@ -220,8 +220,9 @@ function genId(rng: Random, real: readonly string[]): string {
     let hi = Math.max(...numbers);
     // Dense, sequential ids (1, 2, 3...) leave no free number in range, so reach a little
     // past either end, as new records would, while keeping the same number of digits.
+    // 50 numbers leave room for at least 10 licenses of 5 canaries.
     if (new Set(numbers).size / (hi - lo + 1) > 0.9) {
-      const extra = Math.max(10, Math.ceil(numbers.length * 0.1));
+      const extra = Math.max(50, Math.ceil(numbers.length * 0.1));
       const above = Math.min(10 ** width - 1, hi + extra) - hi;
       hi += above;
       lo = Math.max(0, lo - (extra - above));

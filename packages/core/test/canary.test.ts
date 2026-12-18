@@ -104,9 +104,22 @@ describe('generateCanaries with dense sequential ids', () => {
       expect(id).toMatch(/^CUS-\d{6}$/);
       expect(used.has(id)).toBe(false);
       const n = Number(id.slice(4));
-      expect(n).toBeGreaterThanOrEqual(10000 - 10);
-      expect(n).toBeLessThanOrEqual(10059 + 10);
+      expect(n).toBeGreaterThanOrEqual(10000 - 50);
+      expect(n).toBeLessThanOrEqual(10059 + 50);
     }
+  });
+
+  it('has room for many licenses on a small file', () => {
+    const file = dense(6, 10000, 60);
+    const p = profileDataset(file);
+    const issued: CanaryIndex = { rows: new Set(), keys: new Set() };
+    for (let i = 0; i < 10; i++) {
+      const canaries = generateCanaries(p, file, { rng: seededRandom(100 + i), issued });
+      const index = indexRows(p, canaries);
+      index.rows.forEach((r) => issued.rows.add(r));
+      index.keys.forEach((k) => issued.keys.add(k));
+    }
+    expect(issued.rows.size).toBe(50);
   });
 
   it('reaches below the range when the digits are used up', () => {
@@ -114,7 +127,7 @@ describe('generateCanaries with dense sequential ids', () => {
     const p = profileDataset(file);
     for (const row of generateCanaries(p, file, { rng: seededRandom(6) })) {
       const n = Number(row[col('Customer ID')]!.slice(4));
-      expect(n).toBeGreaterThanOrEqual(30);
+      expect(n).toBeGreaterThanOrEqual(40 - 50);
       expect(n).toBeLessThan(40);
     }
   });
