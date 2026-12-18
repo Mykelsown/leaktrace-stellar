@@ -151,8 +151,8 @@ export function customersCsv(rows = 60, seed = 7, idPrefix = 'CUS'): string {
 }
 
 /** An app over in-memory storage and a fake chain, plus helpers to act as a wallet. */
-export function testApp() {
-  const config = testConfig();
+export function testApp(overrides: Record<string, string> = {}) {
+  const config = testConfig(overrides);
   const blobs = new MemoryBlobs();
   const chain = new FakeChain();
   let clock = 1_766_000_000;

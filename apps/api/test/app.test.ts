@@ -21,6 +21,11 @@ describe('config', () => {
     expect(config.dataKey).toHaveLength(32);
     expect(config.corsOrigins).toEqual(['http://localhost:5173']);
     expect(config.appOrigin).toBe('http://localhost:5173');
+    expect(config).toMatchObject({ leakChecksPerHour: 20, publicChecksPerDatasetPerDay: 10 });
+    expect(config.clientIpHeader).toBeUndefined();
+    expect(
+      loadConfig({ ...base, CLIENT_IP_HEADER: 'X-NF-Client-Connection-IP' }).clientIpHeader,
+    ).toBe('x-nf-client-connection-ip');
     expect(loadConfig({ ...base, APP_ORIGIN: 'https://leaktrace.netlify.app' }).appOrigin).toBe(
       'https://leaktrace.netlify.app',
     );
@@ -41,6 +46,12 @@ describe('config', () => {
     expect(() => loadConfig({ ...base, STORAGE: 's3' })).toThrow(/local or netlify/);
     expect(() => loadConfig({ ...base, PORT: 'abc' })).toThrow(/PORT/);
     expect(() => loadConfig({ ...base, APP_ORIGIN: 'leaktrace.app/path' })).toThrow(/APP_ORIGIN/);
+    expect(() => loadConfig({ ...base, LEAK_CHECKS_PER_HOUR: '0' })).toThrow(
+      /LEAK_CHECKS_PER_HOUR/,
+    );
+    expect(() => loadConfig({ ...base, PUBLIC_CHECKS_PER_DATASET_PER_DAY: 'x' })).toThrow(
+      /PUBLIC_CHECKS_PER_DATASET_PER_DAY/,
+    );
   });
 });
 

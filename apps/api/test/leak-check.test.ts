@@ -14,8 +14,8 @@ import {
 
 const PARTNERS = ['Courier Co', 'Credit Bureau', 'AI Vendor'];
 
-async function setup() {
-  const t = testApp();
+async function setup(overrides: Record<string, string> = {}) {
+  const t = testApp(overrides);
   const owner = await t.signIn();
   const datasetId = await registerDataset(t, owner);
   const drafts: LicenseDraft[] = [];
@@ -29,10 +29,10 @@ async function setup() {
     new TextDecoder().decode(await store.getBytes(`copies/${drafts[i]!.draftId}.csv`));
   const recordOf = async (i: number) =>
     (await store.getJson<LicenseRecord>(`licenses/drafts/${drafts[i]!.draftId}.json`))!;
-  const check = async (csv: string) => {
+  const check = async (csv: string, headers: Record<string, string> = {}) => {
     const form = new FormData();
     form.append('file', new File([csv], 'found.csv'));
-    return t.app.request('/api/leak-check', { method: 'POST', body: form });
+    return t.app.request('/api/leak-check', { method: 'POST', body: form, headers });
   };
   return { t, owner, drafts, copyOf, recordOf, check };
 }
@@ -88,8 +88,9 @@ describe('public leak check', () => {
       'Full Name',
     ]);
 
-    // Stores nothing.
-    expect([...t.blobs.data.keys()]).toEqual(before);
+    // Never stores the file: only a rate counter and the owner's log entry are added.
+    const added = [...t.blobs.data.keys()].filter((k) => !before.includes(k));
+    expect(added.map((k) => k.split('/')[0]).sort()).toEqual(['public-checks', 'rate']);
 
     // Says nothing about which rows matched or what the canaries are.
     const text = JSON.stringify(body);
@@ -141,5 +142,99 @@ describe('public leak check', () => {
     expect((await form(new File([new Uint8Array([0xff, 0xfe])], 'a.csv'))).status).toBe(400);
     expect((await form(new File([], 'a.csv'))).status).toBe(400);
     expect((await t.app.request('/api/leak-check', { method: 'POST' })).status).toBe(400);
+  });
+});
+
+describe('leak check probing defences', () => {
+  /** Data rows of the master file only, and a file holding some of them plus canaries. */
+  async function probes(recordOf: (i: number) => Promise<LicenseRecord>) {
+    const master = parseCsv(customersCsv());
+    const canaries = (await recordOf(0)).canaries;
+    return {
+      realOnly: writeCsv([master[0]!, ...master.slice(1, 30)]),
+      realPlusCanary: writeCsv([master[0]!, ...master.slice(1, 30), canaries[0]!]),
+      canaryOnly: writeCsv([master[0]!, canaries[1]!]),
+    };
+  }
+
+  it('logs every check touching a dataset for its owner; unrelated files are not logged', async () => {
+    const { t, owner, copyOf, check } = await setup();
+    await check(await copyOf(1));
+    await check(customersCsv());
+    await check(customersCsv(40, 99, 'ACC'));
+    const res = await owner.get('/api/owner/datasets/1/public-checks');
+    expect(res.status).toBe(200);
+    const log = (await res.json()) as {
+      fileHash: string;
+      matches: { licenseId: number; label: string }[];
+    }[];
+    expect(log).toHaveLength(2);
+    expect(log.map((l) => l.matches.map((m) => [m.licenseId, m.label])).sort()).toEqual([
+      [],
+      [[11, 'Credit Bureau']],
+    ]);
+    const stranger = await t.signIn();
+    expect((await stranger.get('/api/owner/datasets/1/public-checks')).status).toBe(403);
+    expect((await t.app.request('/api/owner/datasets/1/public-checks')).status).toBe(401);
+  });
+
+  it('pauses a dataset after its daily budget, with an answer that reveals nothing', async () => {
+    const { t, owner, recordOf, check } = await setup({ PUBLIC_CHECKS_PER_DATASET_PER_DAY: '3' });
+    const { realOnly, realPlusCanary, canaryOnly } = await probes(recordOf);
+    for (let i = 0; i < 3; i++) await check(realOnly);
+
+    // Whether or not the file holds canaries, a paused dataset answers the same way.
+    const answers = [];
+    for (const csv of [realOnly, realPlusCanary, canaryOnly]) {
+      const body = (await (await check(csv)).json()) as PublicLeakCheck;
+      answers.push({ matches: body.matches, paused: body.paused });
+    }
+    expect(answers[0]).toEqual({
+      matches: [],
+      paused: [{ datasetId: 1, datasetName: 'Customers 2026' }],
+    });
+    expect(answers[1]).toEqual(answers[0]);
+    expect(answers[2]).toEqual(answers[0]);
+
+    // Files unrelated to the dataset are unaffected and do not count.
+    const unrelated = (await (await check(customersCsv(40, 99, 'ACC'))).json()) as PublicLeakCheck;
+    expect(unrelated.paused).toEqual([]);
+
+    // The owner saw the three checks that ran; a new day (UTC) brings results back.
+    expect(
+      ((await (await owner.get('/api/owner/datasets/1/public-checks')).json()) as unknown[]).length,
+    ).toBe(3);
+    t.tick(86_400);
+    const next = (await (await check(realPlusCanary)).json()) as PublicLeakCheck;
+    expect(next.paused).toEqual([]);
+    expect(next.matches.map((m) => [m.licenseId, m.matched])).toEqual([[10, 1]]);
+  });
+
+  it('counts a file of canaries alone against the budget too', async () => {
+    const { recordOf, check } = await setup({ PUBLIC_CHECKS_PER_DATASET_PER_DAY: '1' });
+    const { canaryOnly } = await probes(recordOf);
+    const first = (await (await check(canaryOnly)).json()) as PublicLeakCheck;
+    expect(first.matches.map((m) => m.licenseId)).toEqual([10]);
+    const second = (await (await check(canaryOnly)).json()) as PublicLeakCheck;
+    expect(second).toMatchObject({ matches: [], paused: [{ datasetId: 1 }] });
+  });
+
+  it('limits checks per client per hour and stores no raw IP', async () => {
+    const { t, check } = await setup({ LEAK_CHECKS_PER_HOUR: '2', CLIENT_IP_HEADER: 'x-test-ip' });
+    const a = { 'x-test-ip': '203.0.113.7' };
+    const b = { 'x-test-ip': '198.51.100.9, 10.0.0.1' };
+    expect((await check(customersCsv(), a)).status).toBe(200);
+    expect((await check(customersCsv(), a)).status).toBe(200);
+    const limited = await check(customersCsv(), a);
+    expect(limited.status).toBe(429);
+    expect(((await limited.json()) as { error: { code: string } }).error.code).toBe(
+      'too_many_checks',
+    );
+    expect((await check(customersCsv(), b)).status).toBe(200);
+    t.tick(3600);
+    expect((await check(customersCsv(), a)).status).toBe(200);
+    const keys = [...t.blobs.data.keys()].join(' ');
+    expect(keys).not.toContain('203.0.113.7');
+    expect(keys).not.toContain('198.51.100.9');
   });
 });

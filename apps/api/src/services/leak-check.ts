@@ -1,14 +1,37 @@
 /**
  * Public leak check. Anyone can upload a file they found; it is matched against the
- * canaries of every registered license and nothing is stored, only its hash is returned.
+ * canaries of every registered license. The file itself is never stored.
  *
  * The answer names the partner, how many of their canaries were found and the confidence,
  * plus the column mapping for datasets that matched. It never says which rows matched or
- * what any canary is: that would let a leaker find and strip their canaries.
+ * what any canary is.
+ *
+ * Probing. Any checker that answers "are canaries in this file?" can be queried over and
+ * over with edited files to work out which rows are canaries. Two defences:
+ *   1. Every check of a file holding a dataset's real rows or any of its canaries is logged
+ *      for that dataset's owner (time, file hash, licenses matched). Probing for canaries
+ *      means uploading files that contain your own canaries, so it names you to the owner.
+ *   2. Each dataset gets a daily budget of such checks. Once it is used up, the dataset's
+ *      public results pause until the next day (UTC), and the paused answer is the same
+ *      whether or not the file holds canaries, so it gives nothing away.
+ * On top, each client has an hourly limit on checks of any kind.
  */
-import { CsvError, checkLeak, fileHash, parseCsv, toHex, type ColumnKind } from '@leaktrace/core';
+import {
+  CsvError,
+  IDENTIFYING_KINDS,
+  checkLeak,
+  fileHash,
+  mapColumns,
+  parseCsv,
+  referenceValues,
+  toHex,
+  type ColumnKind,
+} from '@leaktrace/core';
 import type { Repo } from '../data/repo.js';
-import { badRequest } from '../errors.js';
+import { ApiError, badRequest, forbidden, notFound } from '../errors.js';
+
+/** A file "targets" a dataset when an identifying column is mostly the dataset's real values. */
+const TARGET_OVERLAP = 0.5;
 
 export interface PublicMatch {
   datasetId: number;
@@ -34,36 +57,69 @@ export interface PublicLeakCheck {
   datasetsChecked: number;
   /** Most confident first. Empty when no canary was found. */
   matches: PublicMatch[];
+  /** Datasets this file relates to whose public checks are paused for today. */
+  paused: { datasetId: number; datasetName: string }[];
+}
+
+export interface LeakCheckLimits {
+  perClientPerHour: number;
+  perDatasetPerDay: number;
 }
 
 export class LeakCheckService {
-  constructor(private readonly repo: Repo) {}
+  constructor(
+    private readonly repo: Repo,
+    private readonly limits: LeakCheckLimits,
+    private readonly now: () => number,
+  ) {}
 
-  async check(file: Uint8Array): Promise<PublicLeakCheck> {
-    let rowCount: number;
+  /** `client` is an opaque key for the caller (a salted hash of their IP). */
+  async check(file: Uint8Array, client: string): Promise<PublicLeakCheck> {
+    const now = this.now();
+    const hour = Math.floor(now / 3600);
+    if (
+      !(await this.repo.takeSlot(
+        `rate/leak-check/${client}/${hour}/`,
+        this.limits.perClientPerHour,
+      ))
+    ) {
+      throw new ApiError(
+        429,
+        'too_many_checks',
+        'Too many checks from your connection. Please try again in an hour.',
+      );
+    }
+
+    let leakedRows;
     try {
-      rowCount = parseCsv(new TextDecoder('utf-8', { fatal: true }).decode(file)).length;
+      leakedRows = parseCsv(new TextDecoder('utf-8', { fatal: true }).decode(file));
     } catch (error) {
       const reason = error instanceof CsvError ? `: ${error.message}` : '';
       throw badRequest('invalid_csv', `The file is not a readable UTF-8 CSV${reason}.`);
     }
 
+    const hash = toHex(fileHash(file));
+    const day = new Date(now * 1000).toISOString().slice(0, 10);
     const datasets = await this.repo.listDatasets();
     const matches: PublicMatch[] = [];
+    const paused: PublicLeakCheck['paused'] = [];
     // From the matcher once it runs (it knows whether row one is a header).
     let dataRows: number | undefined;
 
     for (const dataset of datasets) {
-      const licenses = (await this.repo.listLicenseDrafts(dataset.chainId!)).filter(
+      const datasetId = dataset.chainId!;
+      const licenses = (await this.repo.listLicenseDrafts(datasetId)).filter(
         (l) => l.chainId !== undefined,
       );
       if (licenses.length === 0) continue;
       const master = await this.repo.getMaster(dataset.draftId);
-      if (!master) throw new Error(`master file for dataset ${dataset.chainId} is missing`);
+      if (!master) throw new Error(`master file for dataset ${datasetId} is missing`);
+      const masterRows = parseCsv(new TextDecoder().decode(master));
+
       const result = checkLeak({
         file,
         profile: dataset.profile,
-        masterRows: parseCsv(new TextDecoder().decode(master)),
+        masterRows,
         licenses: licenses.map((l) => ({
           licenseId: l.chainId!,
           label: l.label,
@@ -71,6 +127,41 @@ export class LeakCheckService {
         })),
       });
       dataRows = result.dataRows;
+
+      // Measured against the real rows only, so whether a file counts never depends on canaries.
+      const targeted = mapColumns(
+        leakedRows,
+        dataset.profile,
+        referenceValues(dataset.profile, masterRows.slice(1)),
+      ).mappings.some((m) => IDENTIFYING_KINDS.includes(m.kind) && m.overlap >= TARGET_OVERLAP);
+      if (!targeted && result.matches.length === 0) continue;
+
+      const found = result.matches.map((match) => {
+        const license = licenses.find((l) => l.chainId === match.licenseId)!;
+        return { match, license };
+      });
+      const allowed = await this.repo.takePublicCheck(
+        datasetId,
+        day,
+        this.limits.perDatasetPerDay,
+        {
+          at: now,
+          fileHash: hash,
+          dataRows: result.dataRows,
+          matches: found.map(({ match, license }) => ({
+            licenseId: match.licenseId,
+            label: license.label,
+            matched: match.found.length,
+            total: match.total,
+            confidenceBps: match.confidenceBps,
+          })),
+        },
+      );
+      if (!allowed) {
+        paused.push({ datasetId, datasetName: dataset.name });
+        continue;
+      }
+
       const mapping = result.mappings.map((m) => {
         const column: PublicMatch['mapping'][number] = {
           leakedColumn: m.leaked,
@@ -80,10 +171,9 @@ export class LeakCheckService {
         if (m.leakedHeader !== undefined) column.leakedHeader = m.leakedHeader;
         return column;
       });
-      for (const match of result.matches) {
-        const license = licenses.find((l) => l.chainId === match.licenseId)!;
+      for (const { match, license } of found) {
         matches.push({
-          datasetId: dataset.chainId!,
+          datasetId,
           datasetName: dataset.name,
           licenseId: match.licenseId,
           partner: license.partner,
@@ -98,10 +188,22 @@ export class LeakCheckService {
 
     matches.sort((a, b) => b.confidenceBps - a.confidenceBps || b.matched - a.matched);
     return {
-      fileHash: toHex(fileHash(file)),
-      dataRows: dataRows ?? rowCount,
+      fileHash: hash,
+      dataRows: dataRows ?? leakedRows.length,
       datasetsChecked: datasets.length,
       matches,
+      paused,
     };
+  }
+
+  /** The owner's view: every public check that touched their dataset, newest first. */
+  async listForOwner(owner: string, datasetId: number) {
+    const dataset = await this.repo.getDataset(datasetId);
+    if (!dataset || dataset.chainId === undefined) {
+      throw notFound('dataset_not_found', `Dataset ${datasetId} is not registered here.`);
+    }
+    if (dataset.owner !== owner)
+      throw forbidden('not_owner', 'This dataset belongs to another wallet.');
+    return this.repo.listPublicChecks(datasetId);
   }
 }

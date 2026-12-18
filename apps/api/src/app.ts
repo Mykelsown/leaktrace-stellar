@@ -15,7 +15,7 @@ import { Repo } from './data/repo.js';
 import { authRoutes, requireSession } from './routes/auth.js';
 import { datasetRoutes } from './routes/datasets.js';
 import { copyRoutes } from './routes/copies.js';
-import { leakCheckRoutes } from './routes/leak-check.js';
+import { leakCheckRoutes, publicCheckLogRoutes } from './routes/leak-check.js';
 import { licenseRoutes } from './routes/licenses.js';
 import { AuthService } from './services/auth.js';
 import { DatasetService } from './services/datasets.js';
@@ -96,12 +96,20 @@ export function createApp(deps: Deps): Hono {
   const datasets = new DatasetService(repo, chain, now);
   const licenses = new LicenseService(repo, chain, now);
   const copies = new CopyService(repo, chain, now);
-  const leakCheck = new LeakCheckService(repo);
+  const leakCheck = new LeakCheckService(
+    repo,
+    {
+      perClientPerHour: deps.config.leakChecksPerHour,
+      perDatasetPerDay: deps.config.publicChecksPerDatasetPerDay,
+    },
+    now,
+  );
   const reports = new ReportService(repo, chain);
   app.route('/api/auth', authRoutes(auth));
   app.get('/api/me', requireSession(auth), (c) => c.json(c.get('session')));
   app.route('/api/datasets', datasetRoutes(auth, datasets, deps.config.maxUploadBytes));
-  app.route('/api/leak-check', leakCheckRoutes(leakCheck, deps.config.maxUploadBytes));
+  app.route('/api/leak-check', leakCheckRoutes(leakCheck, deps.config));
+  app.route('/api/owner/datasets', publicCheckLogRoutes(auth, leakCheck));
   app.route('/api/partner/licenses', copyRoutes(auth, copies));
   app.route('/api', licenseRoutes(auth, licenses, reports, deps.config.maxUploadBytes));
 

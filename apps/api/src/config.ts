@@ -21,6 +21,12 @@ export interface Config {
   corsOrigins: string[];
   /** The web app's address, named in every sign-in message so it cannot be reused elsewhere. */
   appOrigin: string;
+  /** Public leak checks one client may run per hour. */
+  leakChecksPerHour: number;
+  /** Public leak checks touching one dataset per day before its results pause. */
+  publicChecksPerDatasetPerDay: number;
+  /** Header holding the client's IP behind a trusted proxy (on Netlify: x-nf-client-connection-ip). */
+  clientIpHeader?: string;
 }
 
 export class ConfigError extends Error {
@@ -65,6 +71,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError('STORAGE must be local or netlify');
   }
 
+  const positive = (name: string, fallback: number) => {
+    const value = Number(env[name]?.trim() || fallback);
+    if (!Number.isInteger(value) || value <= 0)
+      throw new ConfigError(`${name} must be a positive integer`);
+    return value;
+  };
+  const leakChecksPerHour = positive('LEAK_CHECKS_PER_HOUR', 20);
+  const publicChecksPerDatasetPerDay = positive('PUBLIC_CHECKS_PER_DATASET_PER_DAY', 10);
+  const clientIpHeader = env.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined;
+
   const port = Number(env.PORT?.trim() || 8787);
   const maxUploadBytes = Number(env.MAX_UPLOAD_BYTES?.trim() || 5 * 1024 * 1024);
   if (!Number.isInteger(port) || port <= 0)
@@ -95,5 +111,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     maxUploadBytes,
     corsOrigins,
     appOrigin,
+    leakChecksPerHour,
+    publicChecksPerDatasetPerDay,
+    ...(clientIpHeader ? { clientIpHeader } : {}),
   };
 }

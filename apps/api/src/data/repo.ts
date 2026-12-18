@@ -11,6 +11,8 @@
  *   licenses/by-partner/<address>/<draftId>.json     index of confirmed licenses per partner
  *   copies/<draftId>.csv             the partner's copy, exactly as hashed on-chain
  *   deliveries/<chainId>.json        when the copy was downloaded, created once (atomic)
+ *   public-checks/<datasetId>/<day>/<n>.json   public checks touching a dataset, for its owner
+ *   rate/<bucket>/<n>.json           request counters (slots created atomically)
  */
 import type { DatasetProfile } from '@leaktrace/core';
 import type { EncryptedStore } from './encrypted-store.js';
@@ -44,6 +46,20 @@ export interface LicenseRecord {
   copyHash: string;
   createdAt: number;
   chainId?: number;
+}
+
+/** A public leak check that touched a dataset, as its owner sees it. */
+export interface PublicCheckLog {
+  at: number;
+  fileHash: string;
+  dataRows: number;
+  matches: {
+    licenseId: number;
+    label: string;
+    matched: number;
+    total: number;
+    confidenceBps: number;
+  }[];
 }
 
 export class Repo {
@@ -153,5 +169,36 @@ export class Repo {
 
   getCopy(draftId: string): Promise<Uint8Array | undefined> {
     return this.store.getBytes(`copies/${draftId}.csv`);
+  }
+
+  // ---------------------------------------------------------------- limits
+
+  /**
+   * Takes one of `limit` numbered slots under a prefix; false when all are taken. Each slot
+   * is created atomically, so concurrent requests can never both get the same one.
+   */
+  async takeSlot(prefix: string, limit: number, value: unknown = {}): Promise<boolean> {
+    const taken = (await this.store.list(prefix)).length;
+    for (let n = taken; n < limit; n++) {
+      if (await this.store.createJson(`${prefix}${String(n).padStart(4, '0')}.json`, value))
+        return true;
+    }
+    return false;
+  }
+
+  /** Takes a public check slot for a dataset on a day, recording the check for the owner. */
+  takePublicCheck(
+    datasetId: number,
+    day: string,
+    limit: number,
+    log: PublicCheckLog,
+  ): Promise<boolean> {
+    return this.takeSlot(`public-checks/${datasetId}/${day}/`, limit, log);
+  }
+
+  async listPublicChecks(datasetId: number): Promise<PublicCheckLog[]> {
+    const keys = await this.store.list(`public-checks/${datasetId}/`);
+    const logs = await Promise.all(keys.map((key) => this.store.getJson<PublicCheckLog>(key)));
+    return logs.filter((l): l is PublicCheckLog => l !== undefined).sort((a, b) => b.at - a.at);
   }
 }
