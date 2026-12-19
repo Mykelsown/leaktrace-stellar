@@ -7,8 +7,9 @@
 //! enforced here, so calling the contract directly cannot bypass them:
 //!
 //! 1. One license per partner per dataset, unique commitments, no self-licensing.
-//! 2. The same leaked file cannot be filed twice against a license.
-//! 3. Only the dataset owner licenses, revokes and reports.
+//! 2. One report per license. Later sightings of the leak are added to that report, and
+//!    the same leaked file cannot be recorded twice on it.
+//! 3. Only the dataset owner licenses, revokes, reports and adds sightings.
 //! 4. Only the accused partner responds, once.
 //! 5. One claim per license, by its partner, for the exact licensed copy.
 //! 6. A report is accepted only if the revealed salt and digests match the commitment.
@@ -26,11 +27,12 @@ mod test;
 mod test_vectors;
 
 pub use errors::Error;
-pub use types::{Counts, Dataset, License, LicenseStatus, Report, Response};
+pub use types::{Counts, Dataset, License, LicenseStatus, Report, Response, Sighting};
 
 use commitment::MAX_CANARIES;
 use events::{
     CopyClaimed, DatasetRegistered, LicenseIssued, LicenseRevoked, ReportFiled, ResponsePosted,
+    SightingAdded,
 };
 use soroban_sdk::{contract, contractimpl, Address, BytesN, Env, String, Vec};
 
@@ -40,6 +42,8 @@ pub const MAX_SOURCE_LEN: u32 = 200;
 pub const MAX_NOTE_LEN: u32 = 280;
 pub const MAX_RESPONSE_LEN: u32 = 280;
 pub const MAX_CONFIDENCE_BPS: u32 = 10_000;
+/// Sightings one report can hold.
+pub const MAX_SIGHTINGS: u32 = 20;
 
 fn check_text(value: &String, max: u32, required: bool) -> Result<(), Error> {
     if required && value.is_empty() {
@@ -228,6 +232,9 @@ impl LeakTrace {
     ) -> Result<u32, Error> {
         owner.require_auth();
         let license = owned_license(&env, &owner, license_id)?;
+        if storage::report_for_license(&env, license_id).is_some() {
+            return Err(Error::LicenseAlreadyReported);
+        }
         if digests.len() != license.canary_count {
             return Err(Error::CommitmentMismatch);
         }
@@ -242,9 +249,6 @@ impl LeakTrace {
         }
         check_text(&source, MAX_SOURCE_LEN, false)?;
         check_text(&note, MAX_NOTE_LEN, false)?;
-        if storage::report_for_evidence(&env, license_id, &evidence_hash).is_some() {
-            return Err(Error::DuplicateReport);
-        }
 
         let mut counts = storage::counts(&env);
         counts.reports += 1;
@@ -258,6 +262,7 @@ impl LeakTrace {
             source,
             note,
             filed_at: env.ledger().timestamp(),
+            sightings: Vec::new(&env),
         };
         storage::set_report(&env, &report);
         storage::index_report(&env, &report);
@@ -271,6 +276,43 @@ impl LeakTrace {
         }
         .publish(&env);
         Ok(report.id)
+    }
+
+    /// Adds a later sighting of a reported leak: another copy of the leaked file, found at
+    /// `source`. Anyone can check it holds the canaries with the salt the report revealed.
+    /// Allowed on revoked licenses, like the report itself.
+    pub fn add_sighting(
+        env: Env,
+        owner: Address,
+        report_id: u32,
+        evidence_hash: BytesN<32>,
+        source: String,
+    ) -> Result<(), Error> {
+        owner.require_auth();
+        let mut report = storage::report(&env, report_id).ok_or(Error::ReportNotFound)?;
+        owned_license(&env, &owner, report.license_id)?;
+        check_text(&source, MAX_SOURCE_LEN, false)?;
+        if storage::report_for_evidence(&env, report.license_id, &evidence_hash).is_some() {
+            return Err(Error::DuplicateEvidence);
+        }
+        if report.sightings.len() >= MAX_SIGHTINGS {
+            return Err(Error::TooManySightings);
+        }
+
+        report.sightings.push_back(Sighting {
+            evidence_hash: evidence_hash.clone(),
+            source,
+            added_at: env.ledger().timestamp(),
+        });
+        storage::set_report(&env, &report);
+        storage::index_evidence(&env, &report, &evidence_hash);
+        SightingAdded {
+            report_id,
+            license_id: report.license_id,
+            evidence_hash,
+        }
+        .publish(&env);
+        Ok(())
     }
 
     /// The accused partner's one public response to a report.
@@ -332,9 +374,15 @@ impl LeakTrace {
         storage::license_for_partner(&env, dataset_id, &partner)
     }
 
-    /// The report already filed for this leaked file, if any (see `DuplicateReport`).
+    /// The report this leaked file is already on, as the report or a sighting, if any
+    /// (see `DuplicateEvidence`).
     pub fn find_report(env: Env, license_id: u32, evidence_hash: BytesN<32>) -> Option<u32> {
         storage::report_for_evidence(&env, license_id, &evidence_hash)
+    }
+
+    /// The license's one report, if it has one (see `LicenseAlreadyReported`).
+    pub fn report_for_license(env: Env, license_id: u32) -> Option<u32> {
+        storage::report_for_license(&env, license_id)
     }
 
     pub fn counts(env: Env) -> Counts {

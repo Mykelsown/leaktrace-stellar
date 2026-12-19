@@ -17,8 +17,10 @@ pub enum DataKey {
     PartnerLicense(u32, Address),
     /// (dataset, commitment) to license id. Rule 1.
     CommitmentLicense(u32, BytesN<32>),
-    /// (license, evidence hash) to report id. Rule 2.
+    /// (license, evidence hash) to report id, for the report and each sighting. Rule 2.
     EvidenceReport(u32, BytesN<32>),
+    /// License to its one report. Rule 2.
+    LicenseReport(u32),
 }
 
 fn get<V: TryFromVal<Env, Val>>(env: &Env, key: &DataKey) -> Option<V> {
@@ -104,10 +106,20 @@ pub fn index_license(env: &Env, license: &License) {
     );
 }
 
+pub fn report_for_license(env: &Env, license_id: u32) -> Option<u32> {
+    get(env, &DataKey::LicenseReport(license_id))
+}
+
 pub fn index_report(env: &Env, report: &Report) {
+    set(env, &DataKey::LicenseReport(report.license_id), &report.id);
+    index_evidence(env, report, &report.evidence_hash);
+}
+
+/// Records that this leaked file is on the report, so it cannot be added again.
+pub fn index_evidence(env: &Env, report: &Report, evidence: &BytesN<32>) {
     set(
         env,
-        &DataKey::EvidenceReport(report.license_id, report.evidence_hash.clone()),
+        &DataKey::EvidenceReport(report.license_id, evidence.clone()),
         &report.id,
     );
 }

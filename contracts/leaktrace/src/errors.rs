@@ -25,8 +25,9 @@ pub enum Error {
     CopyHashMismatch = 11,
     /// Rule 6: revealed salt and digests do not reproduce the license's commitment.
     CommitmentMismatch = 12,
-    /// Rule 2: this leaked file was already filed against this license. Use `find_report`.
-    DuplicateReport = 13,
+    /// Rule 2: this leaked file is already on the license's report, as the report itself or
+    /// as a sighting. Use `find_report`.
+    DuplicateEvidence = 13,
     /// Rule 4: one response per report.
     AlreadyResponded = 14,
     /// A license can be revoked only once.
@@ -37,4 +38,9 @@ pub enum Error {
     InvalidMatchedIndices = 19,
     InvalidConfidence = 20,
     InvalidRowCount = 21,
+    /// Rule 2: a license has at most one report. Use `report_for_license` and add a
+    /// sighting to that report instead.
+    LicenseAlreadyReported = 22,
+    /// A report holds at most `MAX_SIGHTINGS` sightings.
+    TooManySightings = 23,
 }

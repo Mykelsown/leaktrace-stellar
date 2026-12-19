@@ -48,6 +48,17 @@ pub struct ReportFiled {
     pub matched_indices: Vec<u32>,
 }
 
+/// One per sighting added to a report.
+#[contractevent]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SightingAdded {
+    #[topic]
+    pub report_id: u32,
+    #[topic]
+    pub license_id: u32,
+    pub evidence_hash: BytesN<32>,
+}
+
 #[contractevent]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResponsePosted {

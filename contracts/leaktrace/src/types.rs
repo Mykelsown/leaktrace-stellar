@@ -36,7 +36,17 @@ pub struct License {
     pub claimed_at: Option<u64>,
 }
 
-/// A verified leak report. Permanent and public.
+/// A later sighting of a reported leak: another copy of the leaked file found somewhere.
+#[contracttype]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sighting {
+    pub evidence_hash: BytesN<32>,
+    pub source: String,
+    pub added_at: u64,
+}
+
+/// A verified leak report. Permanent and public. One per license; later sightings of the
+/// same leak are added to it.
 #[contracttype]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Report {
@@ -51,6 +61,8 @@ pub struct Report {
     pub source: String,
     pub note: String,
     pub filed_at: u64,
+    /// Later sightings, oldest first, at most `MAX_SIGHTINGS`.
+    pub sightings: Vec<Sighting>,
 }
 
 /// The accused partner's one public reply to a report.

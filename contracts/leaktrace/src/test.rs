@@ -2,7 +2,10 @@
 
 extern crate std;
 
-use crate::{commitment, Counts, Error, LeakTrace, LeakTraceClient, LicenseStatus, MAX_NOTE_LEN};
+use crate::{
+    commitment, Counts, Error, LeakTrace, LeakTraceClient, LicenseStatus, MAX_NOTE_LEN,
+    MAX_SIGHTINGS, MAX_SOURCE_LEN,
+};
 use soroban_sdk::{
     testutils::{Address as _, AuthorizedFunction, Events as _, Ledger},
     vec, Address, Bytes, BytesN, Env, String, Symbol, Vec,
@@ -342,10 +345,12 @@ fn rule6_accepts_report_with_matching_reveal() {
     assert_eq!(report.total, 5);
     assert_eq!(report.confidence_bps, 9_200);
     assert_eq!(report.evidence_hash, hash(&s.env, 50));
+    assert!(report.sightings.is_empty());
     assert_eq!(
         s.client.find_report(&license_id, &hash(&s.env, 50)),
         Some(report_id)
     );
+    assert_eq!(s.client.report_for_license(&license_id), Some(report_id));
     assert_eq!(s.client.counts().reports, 1);
 }
 
@@ -411,19 +416,149 @@ fn rule6_rejects_wrong_salt_digests_or_count() {
     );
 }
 
+fn sight(s: &Setup, owner: &Address, report_id: u32, evidence: u8) -> Result<(), Error> {
+    match s.client.try_add_sighting(
+        owner,
+        &report_id,
+        &hash(&s.env, evidence),
+        &text(&s.env, "https://mirror.example/leak"),
+    ) {
+        Ok(Ok(())) => Ok(()),
+        Err(Ok(error)) => Err(error),
+        other => panic!("unexpected result: {other:?}"),
+    }
+}
+
 #[test]
-fn rule2_same_leak_cannot_be_filed_twice() {
+fn rule2_one_report_per_license() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
     let license_id = issue(&s, &s.partner, &c);
     let first = file(&s, license_id, &c, 50).unwrap();
-    assert_eq!(file(&s, license_id, &c, 50), Err(Error::DuplicateReport));
+    // Neither the same leaked file nor a re-saved copy (new hash) makes a second report.
     assert_eq!(
-        s.client.find_report(&license_id, &hash(&s.env, 50)),
-        Some(first)
+        file(&s, license_id, &c, 50),
+        Err(Error::LicenseAlreadyReported)
     );
-    // A different leaked file against the same license is a new report.
-    assert_eq!(file(&s, license_id, &c, 51), Ok(first + 1));
+    assert_eq!(
+        file(&s, license_id, &c, 51),
+        Err(Error::LicenseAlreadyReported)
+    );
+    assert_eq!(s.client.report_for_license(&license_id), Some(first));
+    assert_eq!(s.client.counts().reports, 1);
+
+    // Another license on the same dataset still gets its own report.
+    let other_partner = Address::generate(&s.env);
+    let other = canaries(&s.env, 20, 5);
+    let other_license = issue(&s, &other_partner, &other);
+    assert_eq!(file(&s, other_license, &other, 50), Ok(first + 1));
+}
+
+#[test]
+fn rule2_sightings_are_added_to_the_report() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 50).unwrap();
+    s.env.ledger().set_timestamp(1_766_000_500);
+    assert_eq!(sight(&s, &s.owner, report_id, 51), Ok(()));
+    assert_eq!(sight(&s, &s.owner, report_id, 52), Ok(()));
+
+    let report = s.client.get_report(&report_id);
+    assert_eq!(report.sightings.len(), 2);
+    let first = report.sightings.get(0).unwrap();
+    assert_eq!(first.evidence_hash, hash(&s.env, 51));
+    assert_eq!(first.source, text(&s.env, "https://mirror.example/leak"));
+    assert_eq!(first.added_at, 1_766_000_500);
+    assert_eq!(
+        report.sightings.get(1).unwrap().evidence_hash,
+        hash(&s.env, 52)
+    );
+    // A sighting's file is found like the report's own.
+    assert_eq!(
+        s.client.find_report(&license_id, &hash(&s.env, 52)),
+        Some(report_id)
+    );
+    assert_eq!(s.client.counts().reports, 1);
+}
+
+#[test]
+fn rule2_same_leaked_file_cannot_be_recorded_twice() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 50).unwrap();
+    // The report's own file is not a new sighting.
+    assert_eq!(
+        sight(&s, &s.owner, report_id, 50),
+        Err(Error::DuplicateEvidence)
+    );
+    assert_eq!(sight(&s, &s.owner, report_id, 51), Ok(()));
+    assert_eq!(
+        sight(&s, &s.owner, report_id, 51),
+        Err(Error::DuplicateEvidence)
+    );
+    assert_eq!(s.client.get_report(&report_id).sightings.len(), 1);
+}
+
+#[test]
+fn sightings_are_capped() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 200).unwrap();
+    for i in 0..MAX_SIGHTINGS {
+        assert_eq!(sight(&s, &s.owner, report_id, i as u8), Ok(()));
+    }
+    assert_eq!(
+        sight(&s, &s.owner, report_id, 250),
+        Err(Error::TooManySightings)
+    );
+    assert_eq!(
+        s.client.get_report(&report_id).sightings.len(),
+        MAX_SIGHTINGS
+    );
+}
+
+#[test]
+fn sightings_allowed_on_revoked_license() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 50).unwrap();
+    s.client.revoke_license(&s.owner, &license_id);
+    assert_eq!(sight(&s, &s.owner, report_id, 51), Ok(()));
+}
+
+#[test]
+fn rule3_only_owner_adds_sightings() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 50).unwrap();
+    assert_eq!(
+        sight(&s, &s.partner, report_id, 51),
+        Err(Error::NotDatasetOwner)
+    );
+    assert_eq!(sight(&s, &s.owner, 99, 51), Err(Error::ReportNotFound));
+}
+
+#[test]
+fn rejects_bad_sighting_source() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 50).unwrap();
+    let too_long = s.client.try_add_sighting(
+        &s.owner,
+        &report_id,
+        &hash(&s.env, 51),
+        &long_text(&s.env, MAX_SOURCE_LEN + 1),
+    );
+    assert_eq!(too_long, Err(Ok(Error::FieldTooLong)));
+    // An empty source is allowed, as on the report itself.
+    s.client
+        .add_sighting(&s.owner, &report_id, &hash(&s.env, 52), &text(&s.env, ""));
 }
 
 #[test]
@@ -607,6 +742,24 @@ fn report_event_carries_reveal() {
         salt: c.salt.clone(),
         digests: c.digests.clone(),
         matched_indices: vec![&s.env, 0u32, 2, 3, 4],
+    };
+    use soroban_sdk::Event as _;
+    assert_eq!(last, expected.to_xdr(&s.env, &s.client.address));
+}
+
+#[test]
+fn sighting_emits_one_event() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    let report_id = file(&s, license_id, &c, 50).unwrap();
+    sight(&s, &s.owner, report_id, 51).unwrap();
+    let events = s.env.events().all();
+    let last = events.events().last().unwrap().clone();
+    let expected = crate::events::SightingAdded {
+        report_id,
+        license_id,
+        evidence_hash: hash(&s.env, 51),
     };
     use soroban_sdk::Event as _;
     assert_eq!(last, expected.to_xdr(&s.env, &s.client.address));
