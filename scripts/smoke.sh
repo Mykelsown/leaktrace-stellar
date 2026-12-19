@@ -41,6 +41,12 @@ copy_hash="$(field copyHash)"
 evidence_hash="$(field evidenceHash)"
 wrong_salt="$(printf '%064d' 0)"
 
+# Shows the CLI log on failure with the salts masked: a failed call's diagnostics can
+# echo its arguments, and the smoke test never prints a salt.
+show_log() {
+  sed -e "s/${salt}/<salt>/Ig" -e "s/${wrong_salt}/<salt>/Ig" "$log" >&2
+}
+
 # Checks run inside $(...) are subshells, so the tally is counted in a file.
 transient='timeout|timed out|fetch failed|connection|SendRequest'
 invoke() { # invoke <identity> <fn> [args...]: prints the return value
@@ -65,7 +71,7 @@ ok() { # ok <label> <identity> <fn> [args...]
       continue
     fi
     echo "FAIL  $label" >&2
-    cat "$log" >&2
+    show_log
     exit 1
   done
   local tx
@@ -90,7 +96,7 @@ rejects() { # rejects <label> <error code> <identity> <fn> [args...]
   done
   if ! grep -q "Error(Contract, #$code)" "$log"; then
     echo "FAIL  $label: expected Error(Contract, #$code), got:" >&2
-    cat "$log" >&2
+    show_log
     exit 1
   fi
   printf 'ok    %-44s rejected with #%s\n' "$label" "$code" >&2
@@ -162,7 +168,7 @@ for attempt in 1 2 3 4; do
   fi
   if [ "$attempt" -eq 4 ] || ! grep -qiE "$transient" "$log"; then
     echo "FAIL  typed client read" >&2
-    cat "$log" >&2
+    show_log
     exit 1
   fi
   sleep 3
