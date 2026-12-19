@@ -3,7 +3,7 @@
  * Secrets are validated for shape here and never logged.
  */
 
-export type StorageKind = 'local' | 'netlify';
+export type StorageKind = 'local' | 'neon';
 
 export interface Config {
   port: number;
@@ -17,6 +17,8 @@ export interface Config {
   dataKey: Uint8Array;
   storage: StorageKind;
   dataDir: string;
+  /** Postgres connection string, for STORAGE=neon. A secret: never logged. */
+  databaseUrl?: string;
   maxUploadBytes: number;
   corsOrigins: string[];
   /** The web app's address, named in every sign-in message so it cannot be reused elsewhere. */
@@ -25,7 +27,7 @@ export interface Config {
   leakChecksPerHour: number;
   /** Public leak checks touching one dataset per day before its results pause. */
   publicChecksPerDatasetPerDay: number;
-  /** Header holding the client's IP behind a trusted proxy (on Netlify: x-nf-client-connection-ip). */
+  /** Header holding the client's IP behind a trusted proxy (on Vercel: x-real-ip). */
   clientIpHeader?: string;
 }
 
@@ -67,8 +69,16 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     throw new ConfigError('SESSION_SECRET must be at least 32 characters');
 
   const storage = (env.STORAGE?.trim() || 'local') as StorageKind;
-  if (storage !== 'local' && storage !== 'netlify') {
-    throw new ConfigError('STORAGE must be local or netlify');
+  if (storage !== 'local' && storage !== 'neon') {
+    throw new ConfigError('STORAGE must be local or neon');
+  }
+  let databaseUrl: string | undefined;
+  if (storage === 'neon') {
+    databaseUrl = required(env, 'DATABASE_URL');
+    // The message never includes the value: it holds the database password.
+    if (!/^postgres(ql)?:\/\//.test(databaseUrl)) {
+      throw new ConfigError('DATABASE_URL must be a postgres:// connection string');
+    }
   }
 
   const positive = (name: string, fallback: number) => {
@@ -108,6 +118,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     dataKey: decodeKey(required(env, 'DATA_KEY')),
     storage,
     dataDir: env.DATA_DIR?.trim() || './data',
+    ...(databaseUrl ? { databaseUrl } : {}),
     maxUploadBytes,
     corsOrigins,
     appOrigin,

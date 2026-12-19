@@ -1,6 +1,6 @@
 /**
  * Raw key-value storage. Two adapters implement it: local disk (judges' local runs, tests)
- * and Netlify Blobs (the hosted app). Values are opaque bytes; encryption happens above
+ * and Postgres on Neon (the app hosted on Vercel). Values are opaque bytes; encryption happens above
  * this layer, so adapters only ever see ciphertext.
  */
 export interface BlobStore {

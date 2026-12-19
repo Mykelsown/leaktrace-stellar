@@ -26,8 +26,8 @@ describe('config', () => {
     expect(
       loadConfig({ ...base, CLIENT_IP_HEADER: 'X-NF-Client-Connection-IP' }).clientIpHeader,
     ).toBe('x-nf-client-connection-ip');
-    expect(loadConfig({ ...base, APP_ORIGIN: 'https://leaktrace.netlify.app' }).appOrigin).toBe(
-      'https://leaktrace.netlify.app',
+    expect(loadConfig({ ...base, APP_ORIGIN: 'https://leaktrace.vercel.app' }).appOrigin).toBe(
+      'https://leaktrace.vercel.app',
     );
   });
 
@@ -37,13 +37,32 @@ describe('config', () => {
     ).toBe(7);
   });
 
+  it('reads the Neon connection only when STORAGE is neon', () => {
+    const url = 'postgresql://app:secret@ep-example.neon.tech/leaktrace?sslmode=require';
+    expect(loadConfig({ ...base, DATABASE_URL: url }).databaseUrl).toBeUndefined();
+    const config = loadConfig({ ...base, STORAGE: 'neon', DATABASE_URL: url });
+    expect(config.storage).toBe('neon');
+    expect(config.databaseUrl).toBe(url);
+  });
+
   it('rejects missing or malformed settings with a clear message', () => {
     expect(() => loadConfig({ ...base, CONTRACT_ID: '' })).toThrow(/CONTRACT_ID is not set/);
     expect(() => loadConfig({ ...base, CONTRACT_ID: 'GABC' })).toThrow(/not a contract address/);
     expect(() => loadConfig({ ...base, SESSION_SECRET: 'short' })).toThrow(/at least 32/);
     expect(() => loadConfig({ ...base, DATA_KEY: 'abcd' })).toThrow(/32 bytes/);
     expect(() => loadConfig({ ...base, NETWORK: 'mainnet' })).toThrow(ConfigError);
-    expect(() => loadConfig({ ...base, STORAGE: 's3' })).toThrow(/local or netlify/);
+    expect(() => loadConfig({ ...base, STORAGE: 's3' })).toThrow(/local or neon/);
+    expect(() => loadConfig({ ...base, STORAGE: 'neon' })).toThrow(/DATABASE_URL is not set/);
+    // The error never echoes the connection string, which holds the database password.
+    const bad = 'mysql://user:hunter2@db.example/x';
+    expect(() => loadConfig({ ...base, STORAGE: 'neon', DATABASE_URL: bad })).toThrow(
+      /postgres:\/\//,
+    );
+    try {
+      loadConfig({ ...base, STORAGE: 'neon', DATABASE_URL: bad });
+    } catch (error) {
+      expect(String(error)).not.toContain('hunter2');
+    }
     expect(() => loadConfig({ ...base, PORT: 'abc' })).toThrow(/PORT/);
     expect(() => loadConfig({ ...base, APP_ORIGIN: 'leaktrace.app/path' })).toThrow(/APP_ORIGIN/);
     expect(() => loadConfig({ ...base, LEAK_CHECKS_PER_HOUR: '0' })).toThrow(
