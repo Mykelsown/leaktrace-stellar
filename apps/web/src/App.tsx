@@ -2,15 +2,18 @@ import { Address, Link } from './components/ui';
 import { config, explorerLink } from './config';
 import { parseRoute, usePath, type Route } from './lib/router';
 import { useSession } from './lib/session';
+import { Activity } from './pages/Activity';
 import { Dataset } from './pages/Dataset';
 import { LeakCheck } from './pages/LeakCheck';
 import { Owner } from './pages/Owner';
 import { Partner } from './pages/Partner';
+import { ReportPage } from './pages/ReportPage';
 
 const NAV: { to: string; label: string; pages: Route['page'][] }[] = [
   { to: '/check', label: 'Leak check', pages: ['check'] },
   { to: '/owner', label: 'Owner', pages: ['owner', 'dataset'] },
   { to: '/partner', label: 'Partner', pages: ['partner'] },
+  { to: '/activity', label: 'Activity', pages: ['activity', 'report'] },
 ];
 
 function Page({ route }: { route: Route }) {
@@ -23,6 +26,10 @@ function Page({ route }: { route: Route }) {
       return <Dataset datasetId={route.datasetId} />;
     case 'partner':
       return <Partner />;
+    case 'report':
+      return <ReportPage reportId={route.reportId} />;
+    case 'activity':
+      return <Activity />;
     default:
       return (
         <div className="card">
