@@ -2,6 +2,7 @@ import { Keypair } from '@stellar/stellar-sdk';
 import { fileHash, toHex } from '@leaktrace/core';
 import { describe, expect, it } from 'vitest';
 import { EncryptedStore } from '../src/data/encrypted-store.js';
+import type { LicenseRecord } from '../src/data/repo.js';
 import { copyFilename } from '../src/services/copies.js';
 import { issueLicense, registerDataset, testApp } from './helpers.js';
 
@@ -42,6 +43,22 @@ describe('partner copies', () => {
     expect(await (await owner.get('/api/partner/licenses')).json()).toEqual([]);
     const stranger = await t.signIn();
     expect(await errorCode(await stranger.get('/api/partner/licenses/3'))).toBe('not_partner');
+  });
+
+  it('never shows the partner the salt or the canaries', async () => {
+    const { t, partner, draft, claim } = await setup();
+    claim();
+    const store = new EncryptedStore(t.blobs, t.config.dataKey);
+    const record = (await store.getJson<LicenseRecord>(`licenses/drafts/${draft.draftId}.json`))!;
+    const bodies = [
+      await (await partner.get('/api/partner/licenses')).text(),
+      await (await partner.get('/api/partner/licenses/3')).text(),
+    ];
+    for (const body of bodies) {
+      expect(body).not.toContain(record.salt);
+      for (const digest of record.digests) expect(body).not.toContain(digest);
+      expect(body).not.toMatch(/"(salt|digests|canaries|canonical)"/);
+    }
   });
 
   it('serves the copy once, after the claim, with the claimed hash', async () => {
