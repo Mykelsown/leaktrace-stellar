@@ -1,6 +1,7 @@
-import { Link } from './components/ui';
+import { Address, Link } from './components/ui';
 import { config, explorerLink } from './config';
 import { parseRoute, usePath, type Route } from './lib/router';
+import { useSession } from './lib/session';
 
 const NAV: { to: string; label: string; pages: Route['page'][] }[] = [];
 
@@ -16,6 +17,39 @@ function Page({ route }: { route: Route }) {
         </div>
       );
   }
+}
+
+function WalletButton() {
+  const { address, session, connect, disconnect, connecting } = useSession();
+  if (!address) {
+    return (
+      <button
+        type="button"
+        className="secondary"
+        style={{ color: '#fff', borderColor: 'rgba(255,255,255,.5)' }}
+        onClick={() => void connect()}
+        disabled={connecting}
+      >
+        {connecting ? 'Connecting...' : 'Connect wallet'}
+      </button>
+    );
+  }
+  return (
+    <div className="row" style={{ gap: '0.5rem' }}>
+      <span style={{ fontSize: '0.85rem' }}>
+        <Address value={address} link={false} />
+        {session && <span className="sr-only"> signed in</span>}
+      </span>
+      <button
+        type="button"
+        className="secondary"
+        style={{ color: '#fff', borderColor: 'rgba(255,255,255,.5)', padding: '0.3rem 0.7rem' }}
+        onClick={disconnect}
+      >
+        Disconnect
+      </button>
+    </div>
+  );
 }
 
 export function App() {
@@ -36,6 +70,7 @@ export function App() {
             ))}
           </nav>
           <span className="network-pill">Testnet</span>
+          <WalletButton />
         </div>
       </header>
       <main>
