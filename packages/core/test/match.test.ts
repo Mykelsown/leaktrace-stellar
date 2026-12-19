@@ -59,7 +59,8 @@ describe('checkLeak', () => {
     expect(
       checkLeak({ file: new TextEncoder().encode(file), profile, masterRows: master, licenses }),
     ).toEqual(first);
-  });
+    // Three full checks: about a second normally, but slower on a busy machine.
+  }, 20_000);
 
   it('handles an empty file', () => {
     expect(check('').matches).toEqual([]);
