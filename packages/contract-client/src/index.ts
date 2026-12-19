@@ -45,7 +45,8 @@ export interface Counts {
 
 
 /**
- * A verified leak report. Permanent and public.
+ * A verified leak report. Permanent and public. One per license; later sightings of the
+ * same leak are added to it.
  */
 export interface Report {
   /**
@@ -61,6 +62,10 @@ confidence_bps: u32;
  */
 matched_indices: Array<u32>;
   note: string;
+  /**
+ * Later sightings, oldest first, at most `MAX_SIGHTINGS`.
+ */
+sightings: Array<Sighting>;
   source: string;
   total: u32;
 }
@@ -107,6 +112,16 @@ export interface Response {
   text: string;
 }
 
+
+/**
+ * A later sighting of a reported leak: another copy of the leaked file found somewhere.
+ */
+export interface Sighting {
+  added_at: u64;
+  evidence_hash: Buffer;
+  source: string;
+}
+
 export type LicenseStatus = {tag: "Active", values: void} | {tag: "Revoked", values: void};
 
 /**
@@ -150,9 +165,10 @@ export const Errors = {
    */
   12: {message:"CommitmentMismatch"},
   /**
-   * Rule 2: this leaked file was already filed against this license. Use `find_report`.
+   * Rule 2: this leaked file is already on the license's report, as the report itself or
+   * as a sighting. Use `find_report`.
    */
-  13: {message:"DuplicateReport"},
+  13: {message:"DuplicateEvidence"},
   /**
    * Rule 4: one response per report.
    */
@@ -166,8 +182,18 @@ export const Errors = {
   18: {message:"InvalidCanaryCount"},
   19: {message:"InvalidMatchedIndices"},
   20: {message:"InvalidConfidence"},
-  21: {message:"InvalidRowCount"}
+  21: {message:"InvalidRowCount"},
+  /**
+   * Rule 2: a license has at most one report. Use `report_for_license` and add a
+   * sighting to that report instead.
+   */
+  22: {message:"LicenseAlreadyReported"},
+  /**
+   * A report holds at most `MAX_SIGHTINGS` sightings.
+   */
+  23: {message:"TooManySightings"}
 }
+
 
 
 
@@ -202,12 +228,16 @@ export interface Client {
    * Construct and simulate a file_report transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    * Files a leak report. The revealed salt and digests must reproduce the license's
    * commitment. Returns the new report id.
+   * 
+   * Allowed on revoked licenses: leaks are often found long after a partner's contract
+   * ends, and revoking must not let an ex-partner off the hook.
    */
   file_report: ({owner, license_id, salt, digests, matched_indices, confidence_bps, evidence_hash, source, note}: {owner: string, license_id: u32, salt: Buffer, digests: Array<Buffer>, matched_indices: Array<u32>, confidence_bps: u32, evidence_hash: Buffer, source: string, note: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
 
   /**
    * Construct and simulate a find_report transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
-   * The report already filed for this leaked file, if any (see `DuplicateReport`).
+   * The report this leaked file is already on, as the report or a sighting, if any
+   * (see `DuplicateEvidence`).
    */
   find_report: ({license_id, evidence_hash}: {license_id: u32, evidence_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Option<u32>>>
 
@@ -220,6 +250,14 @@ export interface Client {
    * Construct and simulate a get_license transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
    */
   get_license: ({license_id}: {license_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Result<License>>>
+
+  /**
+   * Construct and simulate a add_sighting transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * Adds a later sighting of a reported leak: another copy of the leaked file, found at
+   * `source`. Anyone can check it holds the canaries with the salt the report revealed.
+   * Allowed on revoked licenses, like the report itself.
+   */
+  add_sighting: ({owner, report_id, evidence_hash, source}: {owner: string, report_id: u32, evidence_hash: Buffer, source: string}, options?: MethodOptions) => Promise<AssembledTransaction<Result<void>>>
 
   /**
    * Construct and simulate a find_license transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
@@ -250,6 +288,12 @@ export interface Client {
    */
   register_dataset: ({owner, name, row_count, file_hash}: {owner: string, name: string, row_count: u32, file_hash: Buffer}, options?: MethodOptions) => Promise<AssembledTransaction<Result<u32>>>
 
+  /**
+   * Construct and simulate a report_for_license transaction. Returns an `AssembledTransaction` object which will have a `result` field containing the result of the simulation. If this transaction changes contract state, you will need to call `signAndSend()` on the returned object.
+   * The license's one report, if it has one (see `LicenseAlreadyReported`).
+   */
+  report_for_license: ({license_id}: {license_id: u32}, options?: MethodOptions) => Promise<AssembledTransaction<Option<u32>>>
+
 }
 export class Client extends ContractClient {
   static async deploy<T = Client>(
@@ -272,25 +316,29 @@ export class Client extends ContractClient {
         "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",
-        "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",
+        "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",
+        "AAAAAAAAANxBZGRzIGEgbGF0ZXIgc2lnaHRpbmcgb2YgYSByZXBvcnRlZCBsZWFrOiBhbm90aGVyIGNvcHkgb2YgdGhlIGxlYWtlZCBmaWxlLCBmb3VuZCBhdApgc291cmNlYC4gQW55b25lIGNhbiBjaGVjayBpdCBob2xkcyB0aGUgY2FuYXJpZXMgd2l0aCB0aGUgc2FsdCB0aGUgcmVwb3J0IHJldmVhbGVkLgpBbGxvd2VkIG9uIHJldm9rZWQgbGljZW5zZXMsIGxpa2UgdGhlIHJlcG9ydCBpdHNlbGYuAAAADGFkZF9zaWdodGluZwAAAAQAAAAAAAAABW93bmVyAAAAAAAAEwAAAAAAAAAJcmVwb3J0X2lkAAAAAAAABAAAAAAAAAANZXZpZGVuY2VfaGFzaAAAAAAAA+4AAAAgAAAAAAAAAAZzb3VyY2UAAAAAABAAAAABAAAD6QAAAAIAAAfQAAAABUVycm9yAAAA",
         "AAAAAAAAADFUaGUgbGljZW5zZSBhIHBhcnRuZXIgaG9sZHMgb24gYSBkYXRhc2V0LCBpZiBhbnkuAAAAAAAADGZpbmRfbGljZW5zZQAAAAIAAAAAAAAACmRhdGFzZXRfaWQAAAAAAAQAAAAAAAAAB3BhcnRuZXIAAAAAEwAAAAEAAAPoAAAABA==",
         "AAAAAAAAAAAAAAAMZ2V0X3Jlc3BvbnNlAAAAAQAAAAAAAAAJcmVwb3J0X2lkAAAAAAAABAAAAAEAAAPoAAAH0AAAAAhSZXNwb25zZQ==",
         "AAAAAAAAAFBMaWNlbnNlcyBhIGNhbmFyeS1tYXJrZWQgY29weSBvZiBhIGRhdGFzZXQgdG8gYSBwYXJ0bmVyLiBSZXR1cm5zIHRoZSBsaWNlbnNlIGlkLgAAAA1pc3N1ZV9saWNlbnNlAAAAAAAABwAAAAAAAAAFb3duZXIAAAAAAAATAAAAAAAAAApkYXRhc2V0X2lkAAAAAAAEAAAAAAAAAAdwYXJ0bmVyAAAAABMAAAAAAAAABWxhYmVsAAAAAAAAEAAAAAAAAAAKY29tbWl0bWVudAAAAAAD7gAAACAAAAAAAAAACWNvcHlfaGFzaAAAAAAAA+4AAAAgAAAAAAAAAAxjYW5hcnlfY291bnQAAAAEAAAAAQAAA+kAAAAEAAAH0AAAAAVFcnJvcgAAAA==",
         "AAAAAAAAAERSZXZva2VzIGEgbGljZW5zZSwgZm9yIGV4YW1wbGUgd2hlbiBhIGNvbnRyYWN0IGVuZHMgb3IgYWZ0ZXIgYSBsZWFrLgAAAA5yZXZva2VfbGljZW5zZQAAAAAAAgAAAAAAAAAFb3duZXIAAAAAAAATAAAAAAAAAApsaWNlbnNlX2lkAAAAAAAEAAAAAQAAA+kAAAACAAAH0AAAAAVFcnJvcgAAAA==",
         "AAAAAAAAAEFSZWdpc3RlcnMgYSBkYXRhc2V0IGJ5IGl0cyBmaWxlIGhhc2guIFJldHVybnMgdGhlIG5ldyBkYXRhc2V0IGlkLgAAAAAAABByZWdpc3Rlcl9kYXRhc2V0AAAABAAAAAAAAAAFb3duZXIAAAAAAAATAAAAAAAAAARuYW1lAAAAEAAAAAAAAAAJcm93X2NvdW50AAAAAAAABAAAAAAAAAAJZmlsZV9oYXNoAAAAAAAD7gAAACAAAAABAAAD6QAAAAQAAAfQAAAABUVycm9yAAAA",
+        "AAAAAAAAAEdUaGUgbGljZW5zZSdzIG9uZSByZXBvcnQsIGlmIGl0IGhhcyBvbmUgKHNlZSBgTGljZW5zZUFscmVhZHlSZXBvcnRlZGApLgAAAAAScmVwb3J0X2Zvcl9saWNlbnNlAAAAAAABAAAAAAAAAApsaWNlbnNlX2lkAAAAAAAEAAAAAQAAA+gAAAAE",
         "AAAAAQAAACRSZWNvcmQgY291bnRzLCBmb3IgdGhlIGxhbmRpbmcgcGFnZS4AAAAAAAAABkNvdW50cwAAAAAAAwAAAAAAAAAIZGF0YXNldHMAAAAEAAAAAAAAAAhsaWNlbnNlcwAAAAQAAAAAAAAAB3JlcG9ydHMAAAAABA==",
-        "AAAAAQAAAC1BIHZlcmlmaWVkIGxlYWsgcmVwb3J0LiBQZXJtYW5lbnQgYW5kIHB1YmxpYy4AAAAAAAAAAAAABlJlcG9ydAAAAAAACQAAAChDb25maWRlbmNlIGluIGJhc2lzIHBvaW50cyAoMCB0byAxMDAwMCkuAAAADmNvbmZpZGVuY2VfYnBzAAAAAAAEAAAAAAAAAA1ldmlkZW5jZV9oYXNoAAAAAAAD7gAAACAAAAAAAAAACGZpbGVkX2F0AAAABgAAAAAAAAACaWQAAAAAAAQAAAAAAAAACmxpY2Vuc2VfaWQAAAAAAAQAAABMV2hpY2ggb2YgdGhlIGxpY2Vuc2UncyBjYW5hcmllcyB3ZXJlIGZvdW5kLCBhcyBwb3NpdGlvbnMgaW4gaXRzIGRpZ2VzdCBsaXN0LgAAAA9tYXRjaGVkX2luZGljZXMAAAAD6gAAAAQAAAAAAAAABG5vdGUAAAAQAAAAAAAAAAZzb3VyY2UAAAAAABAAAAAAAAAABXRvdGFsAAAAAAAABA==",
+        "AAAAAQAAAHBBIHZlcmlmaWVkIGxlYWsgcmVwb3J0LiBQZXJtYW5lbnQgYW5kIHB1YmxpYy4gT25lIHBlciBsaWNlbnNlOyBsYXRlciBzaWdodGluZ3Mgb2YgdGhlCnNhbWUgbGVhayBhcmUgYWRkZWQgdG8gaXQuAAAAAAAAAAZSZXBvcnQAAAAAAAoAAAAoQ29uZmlkZW5jZSBpbiBiYXNpcyBwb2ludHMgKDAgdG8gMTAwMDApLgAAAA5jb25maWRlbmNlX2JwcwAAAAAABAAAAAAAAAANZXZpZGVuY2VfaGFzaAAAAAAAA+4AAAAgAAAAAAAAAAhmaWxlZF9hdAAAAAYAAAAAAAAAAmlkAAAAAAAEAAAAAAAAAApsaWNlbnNlX2lkAAAAAAAEAAAATFdoaWNoIG9mIHRoZSBsaWNlbnNlJ3MgY2FuYXJpZXMgd2VyZSBmb3VuZCwgYXMgcG9zaXRpb25zIGluIGl0cyBkaWdlc3QgbGlzdC4AAAAPbWF0Y2hlZF9pbmRpY2VzAAAAA+oAAAAEAAAAAAAAAARub3RlAAAAEAAAADdMYXRlciBzaWdodGluZ3MsIG9sZGVzdCBmaXJzdCwgYXQgbW9zdCBgTUFYX1NJR0hUSU5HU2AuAAAAAAlzaWdodGluZ3MAAAAAAAPqAAAH0AAAAAhTaWdodGluZwAAAAAAAAAGc291cmNlAAAAAAAQAAAAAAAAAAV0b3RhbAAAAAAAAAQ=",
         "AAAAAQAAAFNBIHJlZ2lzdGVyZWQgbWFzdGVyIGZpbGUuIE9ubHkgaXRzIGhhc2ggYW5kIGJhc2ljIGZhY3RzIGFyZSBwdWJsaWMsIG5ldmVyIHRoZSBkYXRhLgAAAAAAAAAAB0RhdGFzZXQAAAAABgAAAAAAAAAKY3JlYXRlZF9hdAAAAAAABgAAAAAAAAAJZmlsZV9oYXNoAAAAAAAD7gAAACAAAAAAAAAAAmlkAAAAAAAEAAAAAAAAAARuYW1lAAAAEAAAAAAAAAAFb3duZXIAAAAAAAATAAAAAAAAAAlyb3dfY291bnQAAAAAAAAE",
         "AAAAAQAAAFJPbmUgcGFydG5lcidzIGNvcHkuIGBjb21taXRtZW50YCBiaW5kcyB0aGUgY29weSdzIGNhbmFyaWVzIHdpdGhvdXQgcmV2ZWFsaW5nIHRoZW0uAAAAAAAAAAAAB0xpY2Vuc2UAAAAACgAAAAAAAAAMY2FuYXJ5X2NvdW50AAAABAAAAEBTZXQgd2hlbiB0aGUgcGFydG5lciBzaWducyBmb3IgdGhlaXIgY29weTogdGhlaXIgcHVibGljIHJlY2VpcHQuAAAACmNsYWltZWRfYXQAAAAAA+gAAAAGAAAAAAAAAApjb21taXRtZW50AAAAAAPuAAAAIAAAAAAAAAAJY29weV9oYXNoAAAAAAAD7gAAACAAAAAAAAAACmRhdGFzZXRfaWQAAAAAAAQAAAAAAAAAAmlkAAAAAAAEAAAAAAAAAAlpc3N1ZWRfYXQAAAAAAAAGAAAAAAAAAAVsYWJlbAAAAAAAABAAAAAAAAAAB3BhcnRuZXIAAAAAEwAAAAAAAAAGc3RhdHVzAAAAAAfQAAAADUxpY2Vuc2VTdGF0dXMAAAA=",
         "AAAAAQAAADNUaGUgYWNjdXNlZCBwYXJ0bmVyJ3Mgb25lIHB1YmxpYyByZXBseSB0byBhIHJlcG9ydC4AAAAAAAAAAAhSZXNwb25zZQAAAAIAAAAAAAAADHJlc3BvbmRlZF9hdAAAAAYAAAAAAAAABHRleHQAAAAQ",
+        "AAAAAQAAAFVBIGxhdGVyIHNpZ2h0aW5nIG9mIGEgcmVwb3J0ZWQgbGVhazogYW5vdGhlciBjb3B5IG9mIHRoZSBsZWFrZWQgZmlsZSBmb3VuZCBzb21ld2hlcmUuAAAAAAAAAAAAAAhTaWdodGluZwAAAAMAAAAAAAAACGFkZGVkX2F0AAAABgAAAAAAAAANZXZpZGVuY2VfaGFzaAAAAAAAA+4AAAAgAAAAAAAAAAZzb3VyY2UAAAAAABA=",
         "AAAAAgAAAAAAAAAAAAAADUxpY2Vuc2VTdGF0dXMAAAAAAAACAAAAAAAAAAAAAAAGQWN0aXZlAAAAAAAAAAAAAAAAAAdSZXZva2VkAA==",
-        "AAAABAAAAFZFdmVyeSB3YXkgYSBjYWxsIGNhbiBiZSByZWplY3RlZC4gQ29kZXMgYXJlIHN0YWJsZTogdGhlIHdlYiBhcHAgbWFwcyB0aGVtIHRvIG1lc3NhZ2VzLgAAAAAAAAAAAAVFcnJvcgAAAAAAABUAAAAAAAAAD0RhdGFzZXROb3RGb3VuZAAAAAABAAAAAAAAAA9MaWNlbnNlTm90Rm91bmQAAAAAAgAAAAAAAAAOUmVwb3J0Tm90Rm91bmQAAAAAAAMAAAA9UnVsZSAzOiBvbmx5IHRoZSBkYXRhc2V0IG93bmVyIG1heSBsaWNlbnNlLCByZXZva2Ugb3IgcmVwb3J0LgAAAAAAAA9Ob3REYXRhc2V0T3duZXIAAAAABAAAAD5SdWxlcyA0IGFuZCA1OiBvbmx5IHRoZSBsaWNlbnNlZCBwYXJ0bmVyIG1heSBjbGFpbSBvciByZXNwb25kLgAAAAAAEk5vdExpY2Vuc2VkUGFydG5lcgAAAAAABQAAADlSdWxlIDE6IHRoZSBvd25lciBjYW5ub3QgbGljZW5zZSBhIGRhdGFzZXQgdG8gdGhlbXNlbHZlcy4AAAAAAAALU2VsZkxpY2Vuc2UAAAAABgAAADNSdWxlIDE6IG9uZSBsaWNlbnNlIHBlciBwYXJ0bmVyIHdhbGxldCBwZXIgZGF0YXNldC4AAAAAFlBhcnRuZXJBbHJlYWR5TGljZW5zZWQAAAAAAAcAAAA+UnVsZSAxOiBubyB0d28gbGljZW5zZXMgb24gYSBkYXRhc2V0IHdpdGggdGhlIHNhbWUgY29tbWl0bWVudC4AAAAAABNEdXBsaWNhdGVDb21taXRtZW50AAAAAAgAAAAAAAAADkxpY2Vuc2VSZXZva2VkAAAAAAAJAAAAHlJ1bGUgNTogb25lIGNsYWltIHBlciBsaWNlbnNlLgAAAAAADkFscmVhZHlDbGFpbWVkAAAAAAAKAAAAPVJ1bGUgNTogdGhlIGNsYWltIG11c3QgbmFtZSB0aGUgZXhhY3QgY29weSB0aGF0IHdhcyBsaWNlbnNlZC4AAAAAAAAQQ29weUhhc2hNaXNtYXRjaAAAAAsAAABMUnVsZSA2OiByZXZlYWxlZCBzYWx0IGFuZCBkaWdlc3RzIGRvIG5vdCByZXByb2R1Y2UgdGhlIGxpY2Vuc2UncyBjb21taXRtZW50LgAAABJDb21taXRtZW50TWlzbWF0Y2gAAAAAAAwAAABTUnVsZSAyOiB0aGlzIGxlYWtlZCBmaWxlIHdhcyBhbHJlYWR5IGZpbGVkIGFnYWluc3QgdGhpcyBsaWNlbnNlLiBVc2UgYGZpbmRfcmVwb3J0YC4AAAAAD0R1cGxpY2F0ZVJlcG9ydAAAAAANAAAAIFJ1bGUgNDogb25lIHJlc3BvbnNlIHBlciByZXBvcnQuAAAAEEFscmVhZHlSZXNwb25kZWQAAAAOAAAAI0EgbGljZW5zZSBjYW4gYmUgcmV2b2tlZCBvbmx5IG9uY2UuAAAAAA5BbHJlYWR5UmV2b2tlZAAAAAAADwAAAAAAAAAKRW1wdHlGaWVsZAAAAAAAEAAAAAAAAAAMRmllbGRUb29Mb25nAAAAEQAAAAAAAAASSW52YWxpZENhbmFyeUNvdW50AAAAAAASAAAAAAAAABVJbnZhbGlkTWF0Y2hlZEluZGljZXMAAAAAAAATAAAAAAAAABFJbnZhbGlkQ29uZmlkZW5jZQAAAAAAABQAAAAAAAAAD0ludmFsaWRSb3dDb3VudAAAAAAV",
+        "AAAABAAAAFZFdmVyeSB3YXkgYSBjYWxsIGNhbiBiZSByZWplY3RlZC4gQ29kZXMgYXJlIHN0YWJsZTogdGhlIHdlYiBhcHAgbWFwcyB0aGVtIHRvIG1lc3NhZ2VzLgAAAAAAAAAAAAVFcnJvcgAAAAAAABcAAAAAAAAAD0RhdGFzZXROb3RGb3VuZAAAAAABAAAAAAAAAA9MaWNlbnNlTm90Rm91bmQAAAAAAgAAAAAAAAAOUmVwb3J0Tm90Rm91bmQAAAAAAAMAAAA9UnVsZSAzOiBvbmx5IHRoZSBkYXRhc2V0IG93bmVyIG1heSBsaWNlbnNlLCByZXZva2Ugb3IgcmVwb3J0LgAAAAAAAA9Ob3REYXRhc2V0T3duZXIAAAAABAAAAD5SdWxlcyA0IGFuZCA1OiBvbmx5IHRoZSBsaWNlbnNlZCBwYXJ0bmVyIG1heSBjbGFpbSBvciByZXNwb25kLgAAAAAAEk5vdExpY2Vuc2VkUGFydG5lcgAAAAAABQAAADlSdWxlIDE6IHRoZSBvd25lciBjYW5ub3QgbGljZW5zZSBhIGRhdGFzZXQgdG8gdGhlbXNlbHZlcy4AAAAAAAALU2VsZkxpY2Vuc2UAAAAABgAAADNSdWxlIDE6IG9uZSBsaWNlbnNlIHBlciBwYXJ0bmVyIHdhbGxldCBwZXIgZGF0YXNldC4AAAAAFlBhcnRuZXJBbHJlYWR5TGljZW5zZWQAAAAAAAcAAAA+UnVsZSAxOiBubyB0d28gbGljZW5zZXMgb24gYSBkYXRhc2V0IHdpdGggdGhlIHNhbWUgY29tbWl0bWVudC4AAAAAABNEdXBsaWNhdGVDb21taXRtZW50AAAAAAgAAAAAAAAADkxpY2Vuc2VSZXZva2VkAAAAAAAJAAAAHlJ1bGUgNTogb25lIGNsYWltIHBlciBsaWNlbnNlLgAAAAAADkFscmVhZHlDbGFpbWVkAAAAAAAKAAAAPVJ1bGUgNTogdGhlIGNsYWltIG11c3QgbmFtZSB0aGUgZXhhY3QgY29weSB0aGF0IHdhcyBsaWNlbnNlZC4AAAAAAAAQQ29weUhhc2hNaXNtYXRjaAAAAAsAAABMUnVsZSA2OiByZXZlYWxlZCBzYWx0IGFuZCBkaWdlc3RzIGRvIG5vdCByZXByb2R1Y2UgdGhlIGxpY2Vuc2UncyBjb21taXRtZW50LgAAABJDb21taXRtZW50TWlzbWF0Y2gAAAAAAAwAAAB2UnVsZSAyOiB0aGlzIGxlYWtlZCBmaWxlIGlzIGFscmVhZHkgb24gdGhlIGxpY2Vuc2UncyByZXBvcnQsIGFzIHRoZSByZXBvcnQgaXRzZWxmIG9yCmFzIGEgc2lnaHRpbmcuIFVzZSBgZmluZF9yZXBvcnRgLgAAAAAAEUR1cGxpY2F0ZUV2aWRlbmNlAAAAAAAADQAAACBSdWxlIDQ6IG9uZSByZXNwb25zZSBwZXIgcmVwb3J0LgAAABBBbHJlYWR5UmVzcG9uZGVkAAAADgAAACNBIGxpY2Vuc2UgY2FuIGJlIHJldm9rZWQgb25seSBvbmNlLgAAAAAOQWxyZWFkeVJldm9rZWQAAAAAAA8AAAAAAAAACkVtcHR5RmllbGQAAAAAABAAAAAAAAAADEZpZWxkVG9vTG9uZwAAABEAAAAAAAAAEkludmFsaWRDYW5hcnlDb3VudAAAAAAAEgAAAAAAAAAVSW52YWxpZE1hdGNoZWRJbmRpY2VzAAAAAAAAEwAAAAAAAAARSW52YWxpZENvbmZpZGVuY2UAAAAAAAAUAAAAAAAAAA9JbnZhbGlkUm93Q291bnQAAAAAFQAAAG1SdWxlIDI6IGEgbGljZW5zZSBoYXMgYXQgbW9zdCBvbmUgcmVwb3J0LiBVc2UgYHJlcG9ydF9mb3JfbGljZW5zZWAgYW5kIGFkZCBhCnNpZ2h0aW5nIHRvIHRoYXQgcmVwb3J0IGluc3RlYWQuAAAAAAAAFkxpY2Vuc2VBbHJlYWR5UmVwb3J0ZWQAAAAAABYAAAAxQSByZXBvcnQgaG9sZHMgYXQgbW9zdCBgTUFYX1NJR0hUSU5HU2Agc2lnaHRpbmdzLgAAAAAAABBUb29NYW55U2lnaHRpbmdzAAAAFw==",
         "AAAABQAAAAAAAAAAAAAAC0NvcHlDbGFpbWVkAAAAAAEAAAAMY29weV9jbGFpbWVkAAAAAwAAAAAAAAAKbGljZW5zZV9pZAAAAAAABAAAAAEAAAAAAAAAB3BhcnRuZXIAAAAAEwAAAAEAAAAAAAAACWNvcHlfaGFzaAAAAAAAA+4AAAAgAAAAAAAAAAI=",
         "AAAABQAAAHJDYXJyaWVzIHRoZSByZXZlYWxlZCBzYWx0IGFuZCBkaWdlc3RzLCBzbyBhbnlvbmUgaG9sZGluZyB0aGUgbGVha2VkIGZpbGUgY2FuCnJlY29tcHV0ZSB3aGljaCBjYW5hcmllcyBpdCBjb250YWlucy4AAAAAAAAAAAALUmVwb3J0RmlsZWQAAAAAAQAAAAxyZXBvcnRfZmlsZWQAAAAFAAAAAAAAAAlyZXBvcnRfaWQAAAAAAAAEAAAAAQAAAAAAAAAKbGljZW5zZV9pZAAAAAAABAAAAAEAAAAAAAAABHNhbHQAAAPuAAAAIAAAAAAAAAAAAAAAB2RpZ2VzdHMAAAAD6gAAA+4AAAAgAAAAAAAAAAAAAAAPbWF0Y2hlZF9pbmRpY2VzAAAAA+oAAAAEAAAAAAAAAAI=",
         "AAAABQAAAAAAAAAAAAAADUxpY2Vuc2VJc3N1ZWQAAAAAAAABAAAADmxpY2Vuc2VfaXNzdWVkAAAAAAAEAAAAAAAAAApsaWNlbnNlX2lkAAAAAAAEAAAAAQAAAAAAAAAKZGF0YXNldF9pZAAAAAAABAAAAAEAAAAAAAAAB3BhcnRuZXIAAAAAEwAAAAEAAAAAAAAACmNvbW1pdG1lbnQAAAAAA+4AAAAgAAAAAAAAAAI=",
+        "AAAABQAAACNPbmUgcGVyIHNpZ2h0aW5nIGFkZGVkIHRvIGEgcmVwb3J0LgAAAAAAAAAADVNpZ2h0aW5nQWRkZWQAAAAAAAABAAAADnNpZ2h0aW5nX2FkZGVkAAAAAAADAAAAAAAAAAlyZXBvcnRfaWQAAAAAAAAEAAAAAQAAAAAAAAAKbGljZW5zZV9pZAAAAAAABAAAAAEAAAAAAAAADWV2aWRlbmNlX2hhc2gAAAAAAAPuAAAAIAAAAAAAAAAC",
         "AAAABQAAAAAAAAAAAAAADkxpY2Vuc2VSZXZva2VkAAAAAAABAAAAD2xpY2Vuc2VfcmV2b2tlZAAAAAABAAAAAAAAAApsaWNlbnNlX2lkAAAAAAAEAAAAAQAAAAI=",
         "AAAABQAAAAAAAAAAAAAADlJlc3BvbnNlUG9zdGVkAAAAAAABAAAAD3Jlc3BvbnNlX3Bvc3RlZAAAAAACAAAAAAAAAAlyZXBvcnRfaWQAAAAAAAAEAAAAAQAAAAAAAAAHcGFydG5lcgAAAAATAAAAAQAAAAI=",
         "AAAABQAAAAAAAAAAAAAAEURhdGFzZXRSZWdpc3RlcmVkAAAAAAAAAQAAABJkYXRhc2V0X3JlZ2lzdGVyZWQAAAAAAAMAAAAAAAAACmRhdGFzZXRfaWQAAAAAAAQAAAABAAAAAAAAAAVvd25lcgAAAAAAABMAAAABAAAAAAAAAAlmaWxlX2hhc2gAAAAAAAPuAAAAIAAAAAAAAAAC" ]),
@@ -306,10 +354,12 @@ export class Client extends ContractClient {
         find_report: this.txFromJSON<Option<u32>>,
         get_dataset: this.txFromJSON<Result<Dataset>>,
         get_license: this.txFromJSON<Result<License>>,
+        add_sighting: this.txFromJSON<Result<void>>,
         find_license: this.txFromJSON<Option<u32>>,
         get_response: this.txFromJSON<Option<Response>>,
         issue_license: this.txFromJSON<Result<u32>>,
         revoke_license: this.txFromJSON<Result<void>>,
-        register_dataset: this.txFromJSON<Result<u32>>
+        register_dataset: this.txFromJSON<Result<u32>>,
+        report_for_license: this.txFromJSON<Option<u32>>
   }
 }

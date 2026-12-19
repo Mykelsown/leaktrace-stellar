@@ -44,7 +44,10 @@ export class MemoryBlobs implements BlobStore {
 export class FakeChain implements Chain {
   readonly datasets = new Map<number, ChainDataset>();
   readonly licenses = new Map<number, ChainLicense>();
+  /** `${licenseId}:${evidenceHash}` to report id, for the report and each sighting. */
   readonly reports = new Map<string, number>();
+  /** License id to its one report. */
+  readonly licenseReports = new Map<number, number>();
   async getDataset(id: number) {
     return this.datasets.get(id);
   }
@@ -58,6 +61,9 @@ export class FakeChain implements Chain {
   }
   async findReport(licenseId: number, evidenceHash: string) {
     return this.reports.get(`${licenseId}:${evidenceHash}`);
+  }
+  async reportForLicense(licenseId: number) {
+    return this.licenseReports.get(licenseId);
   }
 }
 

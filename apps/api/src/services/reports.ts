@@ -5,8 +5,14 @@
  * the contract can verify the claim), the indices of the canaries found, the confidence
  * and the file's hash as evidence. The owner's wallet signs and submits it.
  *
- * Revealing the salt and digests is safe: digests are one-way hashes of canary rows, and
- * the rows themselves never leave the service.
+ * A license has at most one report. When it already has one, the same check prepares a
+ * sighting instead (add_sighting with the file's hash and source), so a re-saved copy of
+ * a leak never becomes a second report.
+ *
+ * The salt goes public when the report is filed, as intended: anyone holding the leaked
+ * file can then check the canary rows are in it. That exposes only this license's
+ * canaries; every other license has its own salt. The salt is never sent to partners or
+ * the public before that.
  */
 import { CsvError, checkLeak, fileHash, parseCsv, toHex } from '@leaktrace/core';
 import type { Chain } from '../chain.js';
@@ -33,8 +39,15 @@ export interface ReportPrep {
   matched: number;
   total: number;
   revoked: boolean;
-  /** Set when this file was already reported for this license (the contract would refuse it). */
+  /**
+   * 'report': sign file_report. 'sighting': the license already has report
+   * `existingReportId` (file_report would be refused), so sign add_sighting with
+   * evidenceHash and source to add this file to it.
+   */
+  mode: 'report' | 'sighting';
   existingReportId?: number;
+  /** This exact file is already on the license's report, so neither call would be accepted. */
+  alreadyRecorded: boolean;
 }
 
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
@@ -111,9 +124,18 @@ export class ReportService {
       matched: match.found.length,
       total: match.total,
       revoked: onChain.status === 'Revoked',
+      mode: 'report',
+      alreadyRecorded: false,
     };
-    const existing = await this.chain.findReport(licenseId, evidenceHash);
-    if (existing !== undefined) prep.existingReportId = existing;
+    const [existing, recorded] = await Promise.all([
+      this.chain.reportForLicense(licenseId),
+      this.chain.findReport(licenseId, evidenceHash),
+    ]);
+    if (existing !== undefined) {
+      prep.mode = 'sighting';
+      prep.existingReportId = existing;
+    }
+    prep.alreadyRecorded = recorded !== undefined;
     return prep;
   }
 }

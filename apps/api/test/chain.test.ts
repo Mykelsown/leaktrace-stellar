@@ -32,7 +32,7 @@ const license = {
 describe('contractErrorName', () => {
   it('names contract errors by their code', () => {
     expect(contractErrorName({ error: 'HostError: Error(Contract, #2)' })).toBe('LicenseNotFound');
-    expect(contractErrorName({ error: 'Error(Contract, #13)' })).toBe('DuplicateReport');
+    expect(contractErrorName({ error: 'Error(Contract, #13)' })).toBe('DuplicateEvidence');
     expect(contractErrorName({ error: 'Error(Contract, #999)' })).toBeUndefined();
     expect(contractErrorName({ error: 'something else' })).toBeUndefined();
     expect(contractErrorName(undefined)).toBeUndefined();
@@ -56,6 +56,7 @@ describe('ContractChain', () => {
       get_license: () => tx(ok(license)),
       find_license: () => tx(3),
       find_report: () => tx(undefined),
+      report_for_license: () => tx(7),
     });
     expect(await chain.getDataset(1)).toEqual({
       id: 1,
@@ -77,6 +78,7 @@ describe('ContractChain', () => {
     });
     expect(await chain.findLicense(1, 'GPARTNER')).toBe(3);
     expect(await chain.findReport(3, 'ab'.repeat(32))).toBeUndefined();
+    expect(await chain.reportForLicense(3)).toBe(7);
   });
 
   it('treats not-found as undefined and other contract errors as failures', async () => {
@@ -85,6 +87,7 @@ describe('ContractChain', () => {
       get_license: () => failed(4),
       find_license: () => tx(undefined),
       find_report: () => tx(undefined),
+      report_for_license: () => tx(undefined),
     });
     expect(await chain.getDataset(9)).toBeUndefined();
     await expect(chain.getLicense(9)).rejects.toThrow(ChainError);
@@ -101,6 +104,7 @@ describe('ContractChain', () => {
       get_license: () => Promise.reject(new Error('fetch failed')),
       find_license: () => Promise.reject(new Error('bad argument')),
       find_report: () => tx(undefined),
+      report_for_license: () => tx(undefined),
     });
     expect(await flaky.getDataset(1)).toBeUndefined();
     expect(calls).toBe(3);

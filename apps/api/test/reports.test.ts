@@ -83,7 +83,9 @@ describe('report preparation', () => {
       source: 'https://paste.example/abc',
       note: 'Found on a paste site',
     });
+    expect(body.mode).toBe('report');
     expect(body.existingReportId).toBeUndefined();
+    expect(body.alreadyRecorded).toBe(false);
     expect(body.confidenceBps).toBeGreaterThan(0);
     expect(body.confidenceBps).toBeLessThanOrEqual(10_000);
 
@@ -92,12 +94,41 @@ describe('report preparation', () => {
     for (const canary of record.canaries) expect(text).not.toContain(canary[1]!);
   });
 
-  it('flags a file already reported for this license', async () => {
+  it('prepares a sighting when the license already has a report', async () => {
+    const { t, owner, copyOf, prep } = await setup();
+    t.chain.licenseReports.set(10, 4);
+    t.chain.reports.set(`10:${'ab'.repeat(32)}`, 4);
+    // A re-saved copy of the leak: a different file, so a different hash.
+    const resaved = (await copyOf(0)) + '\n';
+    const res = await prep(owner, 10, resaved, { source: 'https://mirror.example/leak' });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ReportPrep;
+    expect(body).toMatchObject({
+      mode: 'sighting',
+      existingReportId: 4,
+      alreadyRecorded: false,
+      evidenceHash: toHex(fileHash(new TextEncoder().encode(resaved))),
+      source: 'https://mirror.example/leak',
+    });
+    // The sighting is checked like a report: the canaries must really be in the file.
+    expect(body.matched).toBeGreaterThan(0);
+  });
+
+  it('flags a file already on the license report', async () => {
     const { t, owner, copyOf, prep } = await setup();
     const leaked = await copyOf(0);
+    t.chain.licenseReports.set(10, 4);
     t.chain.reports.set(`10:${toHex(fileHash(new TextEncoder().encode(leaked)))}`, 4);
     const body = (await (await prep(owner, 10, leaked)).json()) as ReportPrep;
-    expect(body.existingReportId).toBe(4);
+    expect(body).toMatchObject({ mode: 'sighting', existingReportId: 4, alreadyRecorded: true });
+  });
+
+  it('does not offer a sighting for a file without the license canaries', async () => {
+    const { t, owner, copyOf, prep } = await setup();
+    t.chain.licenseReports.set(10, 4);
+    // Another license's copy holds other canaries.
+    const res = await prep(owner, 10, await copyOf(1));
+    expect(res.status).toBe(422);
   });
 
   it('still prepares reports on revoked licenses', async () => {

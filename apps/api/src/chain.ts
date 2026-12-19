@@ -31,7 +31,10 @@ export interface Chain {
   getDataset(id: number): Promise<ChainDataset | undefined>;
   getLicense(id: number): Promise<ChainLicense | undefined>;
   findLicense(datasetId: number, partner: string): Promise<number | undefined>;
+  /** The report this leaked file is already on, as the report or a sighting. */
   findReport(licenseId: number, evidenceHash: string): Promise<number | undefined>;
+  /** The license's one report, if it has one. */
+  reportForLicense(licenseId: number): Promise<number | undefined>;
 }
 
 export class ChainError extends Error {
@@ -42,7 +45,10 @@ export class ChainError extends Error {
 }
 
 /** The getters of the generated client that this module uses. */
-type Reads = Pick<Client, 'get_dataset' | 'get_license' | 'find_license' | 'find_report'>;
+type Reads = Pick<
+  Client,
+  'get_dataset' | 'get_license' | 'find_license' | 'find_report' | 'report_for_license'
+>;
 
 interface ResultLike<T> {
   isOk(): boolean;
@@ -148,6 +154,13 @@ export class ContractChain implements Chain {
         license_id: licenseId,
         evidence_hash: Buffer.from(evidenceHash, 'hex'),
       }),
+    );
+    return tx.result ?? undefined;
+  }
+
+  async reportForLicense(licenseId: number) {
+    const tx = await withRetry('report lookup', () =>
+      this.client.report_for_license({ license_id: licenseId }),
     );
     return tx.result ?? undefined;
   }
