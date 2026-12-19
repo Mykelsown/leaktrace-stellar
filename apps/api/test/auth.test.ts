@@ -99,7 +99,7 @@ describe('AuthService', () => {
   it('only accepts account addresses', () => {
     const auth = new AuthService(SECRET, ORIGIN);
     expect(() =>
-      auth.createChallenge('CDDX6HACG5GD6A4UXFJ4UT26JEUQHNM2JM6WDEBXI3S2S5STGINPFW34'),
+      auth.createChallenge('CBYXSXSBHFP7PG7Z2LLBC525BHCXYWIFVTAPKRU3SPTQFQZSB3TY7A3I'),
     ).toThrow(/not a Stellar account/);
   });
 });

@@ -7,7 +7,7 @@ import type { BlobStore } from '../src/data/blob-store.js';
 import { EncryptedStore } from '../src/data/encrypted-store.js';
 import { createApp } from '../src/app.js';
 
-export const TEST_CONTRACT = 'CDDX6HACG5GD6A4UXFJ4UT26JEUQHNM2JM6WDEBXI3S2S5STGINPFW34';
+export const TEST_CONTRACT = 'CBYXSXSBHFP7PG7Z2LLBC525BHCXYWIFVTAPKRU3SPTQFQZSB3TY7A3I';
 
 /** A config with fresh random secrets, for tests only. */
 export function testConfig(overrides: Record<string, string> = {}): Config {
