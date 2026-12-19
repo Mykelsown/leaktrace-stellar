@@ -2,11 +2,16 @@ import { Address, Link } from './components/ui';
 import { config, explorerLink } from './config';
 import { parseRoute, usePath, type Route } from './lib/router';
 import { useSession } from './lib/session';
+import { LeakCheck } from './pages/LeakCheck';
 
-const NAV: { to: string; label: string; pages: Route['page'][] }[] = [];
+const NAV: { to: string; label: string; pages: Route['page'][] }[] = [
+  { to: '/check', label: 'Leak check', pages: ['check'] },
+];
 
 function Page({ route }: { route: Route }) {
   switch (route.page) {
+    case 'check':
+      return <LeakCheck />;
     default:
       return (
         <div className="card">

@@ -1,0 +1,145 @@
+import { useState } from 'react';
+import { ActionButton, Address, Confidence, FileDrop, Hash, Notice } from '../components/ui';
+import { api, ApiError, type PublicLeakCheck } from '../lib/api';
+import { percent, plural } from '../lib/format';
+
+const KIND_LABEL: Record<string, string> = {
+  name: 'name',
+  phone: 'phone',
+  email: 'email',
+  date: 'date',
+  amount: 'amount',
+  category: 'category',
+  id: 'ID',
+  text: 'text',
+};
+
+export function LeakCheck() {
+  const [file, setFile] = useState<File>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const [result, setResult] = useState<PublicLeakCheck>();
+
+  async function check() {
+    if (!file) return;
+    setBusy(true);
+    setError(undefined);
+    setResult(undefined);
+    try {
+      setResult(await api.leakCheck(file));
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'The check failed. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="page-head">
+        <h1>Leak check</h1>
+        <p>
+          Drop a leaked CSV to see whose copy it came from. No wallet needed. The file is checked
+          for the hidden canary rows planted in each partner's copy, even if columns were renamed,
+          reordered or translated, the header removed, values reformatted or rows dropped. The file
+          is not stored: only its hash is kept.
+        </p>
+      </div>
+
+      <div className="card stack">
+        <FileDrop file={file} onFile={(f) => (setFile(f), setResult(undefined))} />
+        <div className="row">
+          <ActionButton onClick={check} busy={busy} disabled={!file} busyLabel="Checking...">
+            Check this file
+          </ActionButton>
+        </div>
+        {error && <Notice tone="bad">{error}</Notice>}
+      </div>
+
+      {result && <CheckResult result={result} />}
+    </div>
+  );
+}
+
+function CheckResult({ result }: { result: PublicLeakCheck }) {
+  return (
+    <div className="stack">
+      <p className="faint">
+        Checked {plural(result.dataRows, 'row')} against{' '}
+        {plural(result.datasetsChecked, 'registered dataset')}. File hash{' '}
+        <Hash value={result.fileHash} />
+      </p>
+
+      {result.matches.length === 0 && result.paused.length === 0 && (
+        <Notice tone="good">
+          No canaries found. This file does not trace back to any licensed copy registered here.
+        </Notice>
+      )}
+
+      {result.paused.map((p) => (
+        <Notice tone="warn" key={p.datasetId}>
+          Public results for <strong>{p.datasetName}</strong> are paused for today: this dataset has
+          had many public checks, which can be a sign of someone probing for its canaries. The
+          dataset's owner can see every check. Try again tomorrow (UTC), or ask the owner.
+        </Notice>
+      ))}
+
+      {result.matches.map((m) => (
+        <div className="card" key={m.licenseId}>
+          <div className="row spread">
+            <div>
+              <h2>Traced to {m.label}</h2>
+              <p className="muted">
+                Dataset <strong>{m.datasetName}</strong>, license #{m.licenseId}, partner wallet{' '}
+                <Address value={m.partner} />
+              </p>
+            </div>
+            <div style={{ textAlign: 'right' }}>
+              <div className="stat">{percent(m.confidenceBps)}</div>
+              <div className="faint">confidence</div>
+            </div>
+          </div>
+          <Confidence bps={m.confidenceBps} />
+          <p style={{ marginTop: '0.75rem' }}>
+            <strong>
+              {m.matched} of {m.total}
+            </strong>{' '}
+            canaries from this partner's copy are in the file. Each canary exists only in the copy
+            licensed to this partner.
+          </p>
+          <details>
+            <summary>Column mapping used</summary>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Leaked column</th>
+                    <th>Matched to</th>
+                    <th>Kind</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {m.mapping.map((c) => (
+                    <tr key={c.leakedColumn}>
+                      <td>
+                        {c.leakedHeader ? (
+                          <code>{c.leakedHeader}</code>
+                        ) : (
+                          `Column ${c.leakedColumn + 1}`
+                        )}
+                      </td>
+                      <td>
+                        <code>{c.masterHeader}</code>
+                      </td>
+                      <td>{KIND_LABEL[c.kind] ?? c.kind}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      ))}
+    </div>
+  );
+}
