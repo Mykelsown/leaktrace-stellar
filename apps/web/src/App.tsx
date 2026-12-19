@@ -4,6 +4,7 @@ import { parseRoute, usePath, type Route } from './lib/router';
 import { useSession } from './lib/session';
 import { Activity } from './pages/Activity';
 import { Dataset } from './pages/Dataset';
+import { Home } from './pages/Home';
 import { LeakCheck } from './pages/LeakCheck';
 import { Owner } from './pages/Owner';
 import { Partner } from './pages/Partner';
@@ -18,6 +19,8 @@ const NAV: { to: string; label: string; pages: Route['page'][] }[] = [
 
 function Page({ route }: { route: Route }) {
   switch (route.page) {
+    case 'home':
+      return <Home />;
     case 'check':
       return <LeakCheck />;
     case 'owner':
