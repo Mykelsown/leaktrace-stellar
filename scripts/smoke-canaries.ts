@@ -1,7 +1,7 @@
 /**
  * Prints a fresh canary set for scripts/smoke.sh as JSON: a random salt, the digests and
  * commitment for five canary rows (computed by @leaktrace/core, the same code the service
- * uses), a second commitment for duplicate checks, and random file hashes.
+ * uses), a second commitment for duplicate checks, and random file hashes (the leaked file and a later sighting).
  */
 import { randomBytes } from 'node:crypto';
 import { canonicalRow, commitCanaries, newSalt, toHex, type SchemaColumn } from '@leaktrace/core';
@@ -30,5 +30,6 @@ console.log(
     fileHash: hash(),
     copyHash: hash(),
     evidenceHash: hash(),
+    sightingHash: hash(),
   }),
 );

@@ -39,6 +39,7 @@ other_commitment="$(field otherCommitment)"
 file_hash="$(field fileHash)"
 copy_hash="$(field copyHash)"
 evidence_hash="$(field evidenceHash)"
+sighting_hash="$(field sightingHash)"
 wrong_salt="$(printf '%064d' 0)"
 
 # Shows the CLI log on failure with the salts masked: a failed call's diagnostics can
@@ -143,11 +144,20 @@ rejects "rule 3: non-owner files report" 4 "$partner2" file_report \
   --owner "$partner2_addr" --salt "$salt" "${report_args[@]}"
 report="$(ok "rule 6: report with matching reveal" "$owner" file_report \
   --owner "$owner_addr" --salt "$salt" "${report_args[@]}")"
-rejects "rule 2: same leak filed twice" 13 "$owner" file_report \
-  --owner "$owner_addr" --salt "$salt" "${report_args[@]}"
+rejects "rule 2: second report on a license" 22 "$owner" file_report \
+  --owner "$owner_addr" --salt "$salt" "${report_args[@]/$evidence_hash/$sighting_hash}"
 found="$(ok "find existing report" "$owner" find_report --license_id "$license" \
   --evidence_hash "$evidence_hash")"
 [ "$found" = "$report" ] || { echo "FAIL  find_report returned $found, expected $report" >&2; exit 1; }
+rejects "rule 2: report's own file as a sighting" 13 "$owner" add_sighting \
+  --owner "$owner_addr" --report_id "$report" --evidence_hash "$evidence_hash" --source "mirror"
+rejects "rule 3: non-owner adds sighting" 4 "$partner2" add_sighting \
+  --owner "$partner2_addr" --report_id "$report" --evidence_hash "$sighting_hash" --source "mirror"
+ok "rule 2: owner adds a sighting" "$owner" add_sighting \
+  --owner "$owner_addr" --report_id "$report" --evidence_hash "$sighting_hash" \
+  --source "mirror" >/dev/null
+rejects "rule 2: same sighting twice" 13 "$owner" add_sighting \
+  --owner "$owner_addr" --report_id "$report" --evidence_hash "$sighting_hash" --source "mirror"
 
 rejects "rule 4: response by another wallet" 5 "$partner2" respond \
   --partner "$partner2_addr" --report_id "$report" --text "not us"

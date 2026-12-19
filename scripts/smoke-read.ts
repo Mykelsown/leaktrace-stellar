@@ -18,9 +18,14 @@ const client = new Client({
 const report = (await client.get_report({ report_id: Number(reportArg) })).result.unwrap();
 const counts = (await client.counts()).result;
 const matched = report.matched_indices.length;
-if (report.id !== Number(reportArg) || matched === 0 || counts.reports < report.id) {
+if (
+  report.id !== Number(reportArg) ||
+  matched === 0 ||
+  report.sightings.length === 0 ||
+  counts.reports < report.id
+) {
   throw new Error(`unexpected data: ${JSON.stringify({ report, counts })}`);
 }
 console.log(
-  `report ${report.id}: ${matched} of ${report.total} canaries, counts ${JSON.stringify(counts)}`,
+  `report ${report.id}: ${matched} of ${report.total} canaries, ${report.sightings.length} sighting(s), counts ${JSON.stringify(counts)}`,
 );
