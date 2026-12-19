@@ -2,16 +2,23 @@ import { Address, Link } from './components/ui';
 import { config, explorerLink } from './config';
 import { parseRoute, usePath, type Route } from './lib/router';
 import { useSession } from './lib/session';
+import { Dataset } from './pages/Dataset';
 import { LeakCheck } from './pages/LeakCheck';
+import { Owner } from './pages/Owner';
 
 const NAV: { to: string; label: string; pages: Route['page'][] }[] = [
   { to: '/check', label: 'Leak check', pages: ['check'] },
+  { to: '/owner', label: 'Owner', pages: ['owner', 'dataset'] },
 ];
 
 function Page({ route }: { route: Route }) {
   switch (route.page) {
     case 'check':
       return <LeakCheck />;
+    case 'owner':
+      return <Owner />;
+    case 'dataset':
+      return <Dataset datasetId={route.datasetId} />;
     default:
       return (
         <div className="card">
