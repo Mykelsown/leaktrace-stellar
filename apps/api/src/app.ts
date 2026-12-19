@@ -14,7 +14,7 @@ import { createStore, type EncryptedStore } from './data/index.js';
 import { Repo } from './data/repo.js';
 import { authRoutes, requireSession } from './routes/auth.js';
 import { datasetRoutes } from './routes/datasets.js';
-import { copyRoutes } from './routes/copies.js';
+import { copyRoutes, downloadLogRoutes } from './routes/copies.js';
 import { leakCheckRoutes, publicCheckLogRoutes } from './routes/leak-check.js';
 import { licenseRoutes } from './routes/licenses.js';
 import { AuthService } from './services/auth.js';
@@ -111,6 +111,7 @@ export function createApp(deps: Deps): Hono {
   app.route('/api/leak-check', leakCheckRoutes(leakCheck, deps.config));
   app.route('/api/owner/datasets', publicCheckLogRoutes(auth, leakCheck));
   app.route('/api/partner/licenses', copyRoutes(auth, copies));
+  app.route('/api/owner/licenses', downloadLogRoutes(auth, copies));
   app.route('/api', licenseRoutes(auth, licenses, reports, deps.config.maxUploadBytes));
 
   return app;

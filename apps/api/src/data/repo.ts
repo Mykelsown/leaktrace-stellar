@@ -10,12 +10,18 @@
  *   licenses/chain/<chainId>.json    chain id -> draft id, created once (atomic)
  *   licenses/by-partner/<address>/<draftId>.json     index of confirmed licenses per partner
  *   copies/<draftId>.csv             the partner's copy, exactly as hashed on-chain
- *   deliveries/<chainId>.json        when the copy was downloaded, created once (atomic)
+ *   downloads/<chainId>/<n>.json     one entry per download of the copy (slots created atomically)
  *   public-checks/<datasetId>/<day>/<n>.json   public checks touching a dataset, for its owner
  *   rate/<bucket>/<n>.json           request counters (slots created atomically)
  */
 import type { DatasetProfile } from '@leaktrace/core';
 import type { EncryptedStore } from './encrypted-store.js';
+
+/** One download of a partner's copy: when, and by which wallet. */
+export interface DownloadLog {
+  at: number;
+  wallet: string;
+}
 
 export interface DatasetRecord {
   draftId: string;
@@ -148,12 +154,21 @@ export class Repo {
   }
 
   /** Marks a copy as delivered. False if it already was: each copy is served once. */
-  markDelivered(chainId: number, at: number): Promise<boolean> {
-    return this.store.createJson(`deliveries/${chainId}.json`, { at });
+  /**
+   * Records one download of a license's copy. Each entry takes its own numbered slot,
+   * created atomically, so simultaneous downloads are all recorded.
+   */
+  async logDownload(chainId: number, entry: DownloadLog): Promise<void> {
+    if (!(await this.takeSlot(`downloads/${chainId}/`, Number.MAX_SAFE_INTEGER, entry))) {
+      throw new Error(`license ${chainId}: could not record the download`);
+    }
   }
 
-  getDelivery(chainId: number): Promise<{ at: number } | undefined> {
-    return this.store.getJson<{ at: number }>(`deliveries/${chainId}.json`);
+  /** Every download of a license's copy, newest first. */
+  async listDownloads(chainId: number): Promise<DownloadLog[]> {
+    const keys = await this.store.list(`downloads/${chainId}/`);
+    const logs = await Promise.all(keys.map((key) => this.store.getJson<DownloadLog>(key)));
+    return logs.filter((l): l is DownloadLog => l !== undefined).sort((a, b) => b.at - a.at);
   }
 
   /** The draft a chain id is linked to, if any. */

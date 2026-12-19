@@ -55,6 +55,8 @@ export function summarizeLicense(record: LicenseRecord): LicenseSummary {
 export interface LicenseStatusView extends LicenseSummary {
   status?: 'Active' | 'Revoked';
   claimedAt?: number;
+  /** Downloads of the partner's copy; the full log is at /api/owner/licenses/:id/downloads. */
+  downloads?: number;
 }
 
 export class LicenseService {
@@ -224,6 +226,7 @@ export class LicenseService {
           view.status = onChain.status;
           if (onChain.claimedAt !== undefined) view.claimedAt = onChain.claimedAt;
         }
+        view.downloads = (await this.repo.listDownloads(record.chainId)).length;
         return view;
       }),
     );

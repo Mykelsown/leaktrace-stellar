@@ -1,13 +1,14 @@
 /**
  * The partner's side. A partner sees the licenses issued to their wallet, signs
  * claim_copy on-chain with the copy's hash (their public receipt for exactly that file),
- * and then downloads the copy once. The service hands the file over only when the ledger
- * shows the claim, the license is active and the stored file still has the claimed hash.
+ * and then downloads the copy, as many times as they need. The service hands the file
+ * over only when the ledger shows the claim, the license is active and the stored file
+ * still has the claimed hash. Every download is logged (time and wallet) for the owner.
  */
 import { bytesEqual, fileHash, fromHex } from '@leaktrace/core';
 import type { Chain, ChainLicense } from '../chain.js';
-import type { LicenseRecord, Repo } from '../data/repo.js';
-import { ApiError, conflict, forbidden, notFound } from '../errors.js';
+import type { DownloadLog, LicenseRecord, Repo } from '../data/repo.js';
+import { conflict, forbidden, notFound } from '../errors.js';
 
 export interface PartnerLicense {
   licenseId: number;
@@ -19,7 +20,9 @@ export interface PartnerLicense {
   canaryCount: number;
   status: 'Active' | 'Revoked';
   claimedAt?: number;
-  downloadedAt?: number;
+  /** How many times the copy has been downloaded, and when last. */
+  downloads: number;
+  lastDownloadedAt?: number;
 }
 
 export interface CopyDownload {
@@ -72,10 +75,12 @@ export class CopyService {
       copyHash: record.copyHash,
       canaryCount: record.canonical.length,
       status: onChain.status,
+      downloads: 0,
     };
     if (onChain.claimedAt !== undefined) view.claimedAt = onChain.claimedAt;
-    const delivery = await this.repo.getDelivery(onChain.id);
-    if (delivery) view.downloadedAt = delivery.at;
+    const downloads = await this.repo.listDownloads(onChain.id);
+    view.downloads = downloads.length;
+    if (downloads[0]) view.lastDownloadedAt = downloads[0].at;
     return view;
   }
 
@@ -97,7 +102,12 @@ export class CopyService {
     return this.view(record, onChain);
   }
 
-  /** Hands over the copy, once, after the on-chain claim. */
+  /**
+   * Hands over the copy after the on-chain claim, as often as the partner asks, while the
+   * license is active. Always the stored copy, checked against the on-chain copy hash:
+   * a copy is never regenerated, since new canaries would not match the commitment.
+   * Every download is logged for the owner.
+   */
   async download(partner: string, licenseId: number): Promise<CopyDownload> {
     const [record, onChain] = await this.partnerLicense(partner, licenseId);
     if (onChain.status === 'Revoked') {
@@ -116,16 +126,19 @@ export class CopyService {
     if (!bytes || !bytesEqual(fileHash(bytes), fromHex(record.copyHash))) {
       throw new Error(`license ${licenseId}: stored copy is missing or does not match its hash`);
     }
-    // Everything that can fail happens before the one download is used up.
     const dataset = await this.repo.getDataset(record.datasetId);
     const filename = copyFilename(dataset?.name ?? 'dataset', licenseId);
-    if (!(await this.repo.markDelivered(licenseId, this.now()))) {
-      throw new ApiError(
-        410,
-        'already_downloaded',
-        'This copy has already been downloaded. Each copy is served once.',
-      );
-    }
+    await this.repo.logDownload(licenseId, { at: this.now(), wallet: partner });
     return { filename, bytes };
+  }
+
+  /** Owner only: every download of one of their licenses' copies, newest first. */
+  async listDownloads(owner: string, licenseId: number): Promise<DownloadLog[]> {
+    const record = await this.repo.getLicense(licenseId);
+    if (!record)
+      throw notFound('license_not_found', `License ${licenseId} is not registered here.`);
+    if (record.owner !== owner)
+      throw forbidden('not_owner', 'Only the dataset owner can see who downloaded this copy.');
+    return this.repo.listDownloads(licenseId);
   }
 }

@@ -38,6 +38,7 @@ describe('partner copies', () => {
         copyHash: draft.copyHash,
         canaryCount: 5,
         status: 'Active',
+        downloads: 0,
       },
     ]);
     expect(await (await owner.get('/api/partner/licenses')).json()).toEqual([]);
@@ -61,8 +62,8 @@ describe('partner copies', () => {
     }
   });
 
-  it('serves the copy once, after the claim, with the claimed hash', async () => {
-    const { t, partner, draft, claim } = await setup();
+  it('serves the copy only after the claim, with the claimed hash', async () => {
+    const { partner, draft, claim } = await setup();
     const before = await partner.get('/api/partner/licenses/3/copy');
     expect(before.status).toBe(409);
     expect(await errorCode(before)).toBe('not_claimed');
@@ -77,22 +78,65 @@ describe('partner copies', () => {
     expect(res.headers.get('Cache-Control')).toBe('no-store');
     const bytes = new Uint8Array(await res.arrayBuffer());
     expect(toHex(fileHash(bytes))).toBe(draft.copyHash);
-
-    const again = await partner.get('/api/partner/licenses/3/copy');
-    expect(again.status).toBe(410);
-    const view = (await (await partner.get('/api/partner/licenses/3')).json()) as {
-      downloadedAt?: number;
-    };
-    expect(view.downloadedAt).toBe(t.now());
   });
 
-  it('serves the copy once even under simultaneous requests', async () => {
-    const { partner, claim } = await setup();
+  it('serves the same stored copy on every download', async () => {
+    const { t, partner, draft, claim } = await setup();
+    claim();
+    const hashes: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const res = await partner.get('/api/partner/licenses/3/copy');
+      expect(res.status).toBe(200);
+      hashes.push(toHex(fileHash(new Uint8Array(await res.arrayBuffer()))));
+    }
+    expect(hashes).toEqual([draft.copyHash, draft.copyHash, draft.copyHash]);
+    const view = (await (await partner.get('/api/partner/licenses/3')).json()) as {
+      downloads: number;
+      lastDownloadedAt?: number;
+    };
+    expect(view.downloads).toBe(3);
+    expect(view.lastDownloadedAt).toBe(t.now());
+  });
+
+  it('serves and logs simultaneous downloads', async () => {
+    const { owner, partner, claim } = await setup();
     claim();
     const results = await Promise.all(
       Array.from({ length: 8 }, () => partner.get('/api/partner/licenses/3/copy')),
     );
-    expect(results.map((r) => r.status).sort()).toEqual([200, 410, 410, 410, 410, 410, 410, 410]);
+    expect(results.map((r) => r.status)).toEqual(Array(8).fill(200));
+    const log = (await (await owner.get('/api/owner/licenses/3/downloads')).json()) as unknown[];
+    expect(log).toHaveLength(8);
+  });
+
+  it('shows the owner who downloaded the copy and when', async () => {
+    const { t, owner, partner, datasetId, claim } = await setup();
+    claim();
+    expect(await (await owner.get('/api/owner/licenses/3/downloads')).json()).toEqual([]);
+    await partner.get('/api/partner/licenses/3/copy');
+    expect(await (await owner.get('/api/owner/licenses/3/downloads')).json()).toEqual([
+      { at: t.now(), wallet: partner.address },
+    ]);
+    const list = (await (await owner.get(`/api/datasets/${datasetId}/licenses`)).json()) as {
+      downloads?: number;
+    }[];
+    expect(list[0]!.downloads).toBe(1);
+    // Only the owner sees the log.
+    const res = await partner.get('/api/owner/licenses/3/downloads');
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe('not_owner');
+    expect((await owner.get('/api/owner/licenses/99/downloads')).status).toBe(404);
+    expect((await t.app.request('/api/owner/licenses/3/downloads')).status).toBe(401);
+  });
+
+  it('stops serving the copy once the license is revoked', async () => {
+    const { t, partner, claim } = await setup();
+    claim();
+    expect((await partner.get('/api/partner/licenses/3/copy')).status).toBe(200);
+    t.chain.licenses.set(3, { ...t.chain.licenses.get(3)!, status: 'Revoked' });
+    const res = await partner.get('/api/partner/licenses/3/copy');
+    expect(res.status).toBe(403);
+    expect(await errorCode(res)).toBe('license_revoked');
   });
 
   it('refuses revoked licenses and other wallets', async () => {
@@ -116,8 +160,8 @@ describe('partner copies', () => {
     const res = await partner.get('/api/partner/licenses/3/copy');
     expect(res.status).toBe(500);
     expect(await errorCode(res)).toBe('internal');
-    // The failed attempt does not use up the one download.
-    expect(await store.getJson('deliveries/3.json')).toBeUndefined();
+    // A refused attempt is not logged as a download.
+    expect(await t.blobs.list('downloads/3/')).toEqual([]);
   });
 });
 

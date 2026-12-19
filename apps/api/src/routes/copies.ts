@@ -31,3 +31,14 @@ export function copyRoutes(auth: AuthService, copies: CopyService) {
 
   return app;
 }
+
+/** Owner only: who downloaded a license's copy, and when. */
+export function downloadLogRoutes(auth: AuthService, copies: CopyService) {
+  const app = new Hono<AuthEnv>();
+  app.use('*', requireSession(auth));
+  app.get('/:licenseId/downloads', async (c) => {
+    const licenseId = parseId(c.req.param('licenseId'), 'licenseId');
+    return c.json(await copies.listDownloads(c.get('session').address, licenseId));
+  });
+  return app;
+}
