@@ -5,10 +5,12 @@ import { useSession } from './lib/session';
 import { Dataset } from './pages/Dataset';
 import { LeakCheck } from './pages/LeakCheck';
 import { Owner } from './pages/Owner';
+import { Partner } from './pages/Partner';
 
 const NAV: { to: string; label: string; pages: Route['page'][] }[] = [
   { to: '/check', label: 'Leak check', pages: ['check'] },
   { to: '/owner', label: 'Owner', pages: ['owner', 'dataset'] },
+  { to: '/partner', label: 'Partner', pages: ['partner'] },
 ];
 
 function Page({ route }: { route: Route }) {
@@ -19,6 +21,8 @@ function Page({ route }: { route: Route }) {
       return <Owner />;
     case 'dataset':
       return <Dataset datasetId={route.datasetId} />;
+    case 'partner':
+      return <Partner />;
     default:
       return (
         <div className="card">
