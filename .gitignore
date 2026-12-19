@@ -21,7 +21,7 @@ contracts/**/test_snapshots/
 # data, like apps/api/src/data, are still tracked
 /data/
 apps/api/data/
-.netlify/
+.vercel/
 
 # editors and OS
 .vscode/
