@@ -49,7 +49,7 @@ show_log() {
 }
 
 # Checks run inside $(...) are subshells, so the tally is counted in a file.
-transient='timeout|timed out|fetch failed|connection|SendRequest'
+transient='timeout|timed out|fetch failed|connection|SendRequest|Canceled'
 invoke() { # invoke <identity> <fn> [args...]: prints the return value
   local source="$1"
   shift
