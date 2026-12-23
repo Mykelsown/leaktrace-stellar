@@ -12,6 +12,7 @@ import { xBullModule } from '@creit.tech/stellar-wallets-kit/modules/xbull';
 import { Networks } from '@creit.tech/stellar-wallets-kit/types';
 import { config } from '../config';
 import type { Signer } from './chain';
+import { waitForWallet } from './wallet-wait';
 
 let ready = false;
 
@@ -64,10 +65,9 @@ async function ensure(address: string): Promise<void> {
 async function signMessage(message: string, address: string): Promise<string> {
   await ensure(address);
   try {
-    const { signedMessage } = await kit().signMessage(message, {
-      address,
-      networkPassphrase: config.networkPassphrase,
-    });
+    const { signedMessage } = await waitForWallet(
+      kit().signMessage(message, { address, networkPassphrase: config.networkPassphrase }),
+    );
     return signedMessage;
   } catch (e) {
     throw asError(e, 'The wallet did not sign the message.');
@@ -77,10 +77,12 @@ async function signMessage(message: string, address: string): Promise<string> {
 const signTransaction: Signer = async (xdr, opts) => {
   if (opts?.address) await ensure(opts.address);
   try {
-    return await kit().signTransaction(xdr, {
-      networkPassphrase: config.networkPassphrase,
-      ...(opts?.address ? { address: opts.address } : {}),
-    });
+    return await waitForWallet(
+      kit().signTransaction(xdr, {
+        networkPassphrase: config.networkPassphrase,
+        ...(opts?.address ? { address: opts.address } : {}),
+      }),
+    );
   } catch (e) {
     throw asError(e, 'The wallet did not sign the transaction.');
   }

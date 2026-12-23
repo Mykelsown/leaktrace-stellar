@@ -1,4 +1,5 @@
 import { Address, Link } from './components/ui';
+import { WalletWait } from './components/WalletWait';
 import { config, explorerLink } from './config';
 import { parseRoute, usePath, type Route } from './lib/router';
 import { useSession } from './lib/session';
@@ -110,6 +111,7 @@ export function App() {
           </a>
         </div>
       </footer>
+      <WalletWait />
     </>
   );
 }

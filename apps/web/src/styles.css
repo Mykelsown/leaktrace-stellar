@@ -249,6 +249,25 @@ footer .inner {
   color: #7a1913;
 }
 
+.wallet-wait {
+  position: fixed;
+  left: 50%;
+  bottom: 1rem;
+  transform: translateX(-50%);
+  z-index: 10;
+  width: min(640px, calc(100vw - 2rem));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  border: 1px solid #f1d9a8;
+  background: var(--warn-soft);
+  color: #5c3700;
+  box-shadow: var(--shadow);
+}
+
 .badge {
   display: inline-block;
   font-size: 0.75rem;
