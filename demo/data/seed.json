@@ -1,0 +1,86 @@
+{
+  "network": "testnet",
+  "contractId": "CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7",
+  "site": "https://leaktrace.mykelsown.workers.dev",
+  "owner": "GCVVAJSONU3WSYXVHJKXLB3MDAF2N5F6O2KIIBP77BLS6AAKDNEUOIBX",
+  "datasets": [
+    {
+      "id": 1,
+      "name": "Loan Applicants 2026",
+      "file": "loan-applicants-2026.csv"
+    },
+    {
+      "id": 2,
+      "name": "Insurance Claims 2026",
+      "file": "insurance-claims-2026.csv"
+    },
+    {
+      "id": 3,
+      "name": "Online Store Orders 2026",
+      "file": "online-store-orders-2026.csv"
+    }
+  ],
+  "partners": [
+    {
+      "label": "Credit Bureau",
+      "address": "GDGFAG7HE5YUUSRHYAD5FYNHNVW273RMMM46Z7YRTZWAIW7XMOABUBFE",
+      "licenseId": 1,
+      "datasetId": 1
+    },
+    {
+      "label": "Collections Agency",
+      "address": "GB4ZR5LC3YFDUSBUK7RZZSQXFULAJPCGQRLMJIBBBYWCBIEBKXVO4USL",
+      "licenseId": 2,
+      "datasetId": 1
+    },
+    {
+      "label": "Fraud Screening AI",
+      "address": "GBYE7ZWQZ3IBYRS76TXUO6EPTDCL4IYCV6TRINQNNI3DC3DTGIBIZIMS",
+      "licenseId": 3,
+      "datasetId": 1
+    },
+    {
+      "label": "Claims Assessor",
+      "address": "GCZRBMLCYRQSHDFHGTDU4KTRBXNJLDUOV5O7CT4BXNBVUO66VS54ZR5T",
+      "licenseId": 4,
+      "datasetId": 2
+    },
+    {
+      "label": "Delivery Company",
+      "address": "GADEV27IJUYQFFR47XKTR4MKJ4NKPLN7TGLJENXZSP7T3NPQ72KBEWTX",
+      "licenseId": 5,
+      "datasetId": 3
+    }
+  ],
+  "transactions": {
+    "Register Loan Applicants 2026": "c228d9e9c72da7ca404caeeb1de11764df7dc4053f1f3d56d0b55a2bbc029f54",
+    "License Loan Applicants 2026 to Credit Bureau": "a853e6032ad39a080d18e6503b434fe508743da747bc72f626f90e93b131d8da",
+    "License Loan Applicants 2026 to Collections Agency": "3d31516c2c27e3de8af1603ffe34afdf37823bf981b904caf22897c2b499fb11",
+    "License Loan Applicants 2026 to Fraud Screening AI": "433b4231711f86918fab740663e2ea88e1f124d83a4ee510bda9bc7ff94b9257",
+    "Credit Bureau claims its copy": "bb5e0a8a73fbd2d1e0e6a14a75319a6b3080f67e3a6ed86976fa9b1898aa02bf",
+    "Collections Agency claims its copy": "002692724d93bbd99b420ec5ea47dabb8bacea7113d70915f049c5839969a77c",
+    "Fraud Screening AI claims its copy": "ca81d854f3d485dc52903ecda77c85e74307300687c942f680fbe244ddc0fec4",
+    "Register Insurance Claims 2026": "f2e4d1ed024f19f4da7c5e2e3d1cde09dc1394e5d62206d51594dfd20176721c",
+    "License Insurance Claims 2026 to Claims Assessor": "ea5bae0c6dee2d1e9347d7340bdd07e3b4ae3a2195511bbb20358508986fa134",
+    "Claims Assessor claims its copy": "276c991d9c31a2fbb59a536626403319f5b0d5f3ed385464d4ba76cbc028c69a",
+    "Register Online Store Orders 2026": "4872c361aa09fe947c17e24962f270cce842f1739982bf8488e082230c9f1fbb",
+    "License Online Store Orders 2026 to Delivery Company": "0ebb0d806af7987da84d77722cadff860027413e47aa76a3a226abb2c97e677e",
+    "Delivery Company claims its copy": "2f080075c7f2207d93430cd4db6d94f721780fc2ca94520949cb5fd79ed29b87",
+    "Report the leak from Collections Agency": "e907ba5555ca1d513d7f92abe92a46463877b397700a5dd957ca362f02f7a3b8",
+    "Add a second sighting": "57bf049dc9c94a255f0317e18a752ef040fe6215865a079c843c7d851a9779df",
+    "Collections Agency responds": "e12befe92f19d23920aa42470f4d15d2cfbf316da529e02e33716826a9c2b90b",
+    "Revoke Collections Agency's license": "cf5d01125cbf16d0e87cccf768d4ff2172a2a6f4c885392b93f075ebb728c1ec"
+  },
+  "sampleLeakSha256": "0463d32cacccc29eb7e3515b36ec18f3fe4ea42a91e041749f567d1147f8a780",
+  "reportId": 1,
+  "reveal": {
+    "salt": "a655134a3dddf0d18baf71357c4be3eab987f5332e47a023ea3e3a69ad0fedc8",
+    "digests": [
+      "d1ef8e55001655e5620a0e0753e19da3c0b5a5d7ea0f32ef6cafb50704d8de86",
+      "6f5111623de96948ebb7a52e11c89d3bd2b8b0677292ba9bbe1ccd71858d6957",
+      "d30420dc3a34c10fc64043fd6352761cb8eaf74187e7eff8800147f371383f3f",
+      "141363f4913440baf693666b249ee60775f823515b58865fc4a6765acceee74d",
+      "e7c80f6ee266bedbc3dd3a8739803f10b90ba3f841afb9683297a026a3cd0b7b"
+    ]
+  }
+}
