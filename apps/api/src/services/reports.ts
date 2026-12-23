@@ -17,7 +17,15 @@
  * canaries; every other license has its own salt. The salt is never sent to partners or
  * the public before that.
  */
-import { CsvError, checkLeak, fileHash, parseCsv, toHex } from '@leaktrace/core';
+import {
+  CsvError,
+  checkLeak,
+  fileHash,
+  parseCsv,
+  schemaOf,
+  toHex,
+  type PublicColumn,
+} from '@leaktrace/core';
 import type { Chain } from '../chain.js';
 import type { Repo } from '../data/repo.js';
 import { ApiError, badRequest, conflict, forbidden, notFound } from '../errors.js';
@@ -51,6 +59,13 @@ export interface ReportPrep {
   existingReportId?: number;
   /** This exact file is already on the license's report, so neither call would be accepted. */
   alreadyRecorded: boolean;
+}
+
+/** What anyone needs, besides the ledger, to rebuild a canary row's digest. */
+export interface ReportSchema {
+  licenseId: number;
+  /** In the master file's order. */
+  columns: PublicColumn[];
 }
 
 const byteLength = (s: string) => new TextEncoder().encode(s).length;
@@ -148,5 +163,25 @@ export class ReportService {
     }
     prep.alreadyRecorded = recorded !== undefined;
     return prep;
+  }
+
+  /**
+   * The schema behind a reported license's digests: column names, order, kinds and how
+   * dates are read. Public once the report is on the ledger, and never any value.
+   */
+  async publicSchema(licenseId: number): Promise<ReportSchema> {
+    const missing = () =>
+      notFound('no_report', `License ${licenseId} has no report, so nothing is published for it.`);
+    const record = await this.repo.getLicense(licenseId);
+    if (!record || (await this.chain.reportForLicense(licenseId)) === undefined) throw missing();
+    const dataset = await this.repo.getDataset(record.datasetId);
+    if (!dataset) throw new Error(`dataset ${record.datasetId} is missing`);
+    const columns = schemaOf(dataset.profile).map((column, i): PublicColumn => {
+      const out: PublicColumn = { header: dataset.profile.columns[i]!.header, kind: column.kind };
+      if (column.options?.dayFirst !== undefined)
+        out.options = { dayFirst: column.options.dayFirst };
+      return out;
+    });
+    return { licenseId, columns };
   }
 }

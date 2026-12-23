@@ -1,9 +1,17 @@
 import { Keypair } from '@stellar/stellar-sdk';
-import { commitment, fileHash, fromHex, parseCsv, toHex, writeCsv } from '@leaktrace/core';
+import {
+  commitment,
+  fileHash,
+  fromHex,
+  parseCsv,
+  toHex,
+  verifyReport,
+  writeCsv,
+} from '@leaktrace/core';
 import { describe, expect, it } from 'vitest';
 import { EncryptedStore } from '../src/data/encrypted-store.js';
 import type { LicenseRecord } from '../src/data/repo.js';
-import type { ReportPrep } from '../src/services/reports.js';
+import type { ReportPrep, ReportSchema } from '../src/services/reports.js';
 import {
   customersCsv,
   issueLicense,
@@ -50,6 +58,43 @@ function leakFrom(copy: string, keep: string[]): string {
 
 const errorCode = async (res: Response) =>
   ((await res.json()) as { error: { code: string } }).error.code;
+
+describe('the public schema of a reported license', () => {
+  const schema = (t: ReturnType<typeof testApp>, id: number | string) =>
+    t.app.request(`/api/reported-licenses/${id}/schema`);
+
+  it('lets anyone check the report from the leaked file and the reveal', async () => {
+    const { t, copyOf, recordOf } = await setup();
+    t.chain.licenseReports.set(10, 4);
+    const res = await schema(t, 10);
+    expect(res.status).toBe(200);
+    const { columns } = (await res.json()) as ReportSchema;
+    const record = await recordOf(0);
+    const reveal = { salt: fromHex(record.salt), digests: record.digests.map(fromHex) };
+    expect(verifyReport({ file: await copyOf(0), columns, ...reveal }).found).toEqual([
+      0, 1, 2, 3, 4,
+    ]);
+    expect(verifyReport({ file: await copyOf(1), columns, ...reveal }).found).toEqual([]);
+  });
+
+  it('holds column names, kinds and date reading only', async () => {
+    const { t } = await setup();
+    t.chain.licenseReports.set(10, 4);
+    const body = (await (await schema(t, 10)).json()) as ReportSchema;
+    expect(Object.keys(body).sort()).toEqual(['columns', 'licenseId']);
+    expect(body.columns.map((c) => c.header)).toEqual(parseCsv(customersCsv())[0]);
+    for (const c of body.columns)
+      for (const key of Object.keys(c)) expect(['header', 'kind', 'options']).toContain(key);
+  });
+
+  it('is not given for a license without a report', async () => {
+    const { t } = await setup();
+    t.chain.licenseReports.set(10, 4);
+    expect(await errorCode(await schema(t, 11))).toBe('no_report');
+    expect((await schema(t, 99)).status).toBe(404);
+    expect((await schema(t, 'x')).status).toBe(400);
+  });
+});
 
 describe('report preparation', () => {
   it('returns file_report arguments that reopen the on-chain commitment', async () => {

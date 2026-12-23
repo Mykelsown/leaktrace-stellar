@@ -16,6 +16,7 @@ import { authRoutes, requireSession } from './routes/auth.js';
 import { datasetRoutes } from './routes/datasets.js';
 import { copyRoutes, downloadLogRoutes } from './routes/copies.js';
 import { leakCheckRoutes, publicCheckLogRoutes } from './routes/leak-check.js';
+import { reportSchemaRoutes } from './routes/report-schema.js';
 import { licenseRoutes } from './routes/licenses.js';
 import { AuthService } from './services/auth.js';
 import { DatasetService } from './services/datasets.js';
@@ -121,6 +122,7 @@ export function createApp(deps: Deps): Hono {
   app.get('/api/me', requireSession(auth), (c) => c.json(c.get('session')));
   app.route('/api/datasets', datasetRoutes(auth, datasets, deps.config.maxUploadBytes));
   app.route('/api/leak-check', leakCheckRoutes(leakCheck, deps.config));
+  app.route('/api/reported-licenses', reportSchemaRoutes(reports));
   app.route('/api/owner/datasets', publicCheckLogRoutes(auth, leakCheck));
   app.route('/api/partner/licenses', copyRoutes(auth, copies));
   app.route('/api/owner/licenses', downloadLogRoutes(auth, copies));
