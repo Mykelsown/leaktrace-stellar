@@ -253,7 +253,7 @@ function LicenseRow({
   onChange: () => void;
 }) {
   const { signer } = useSession();
-  const [panel, setPanel] = useState<'none' | 'report' | 'downloads'>('none');
+  const [panel, setPanel] = useState<'none' | 'report' | 'downloads' | 'revoke'>('none');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [revokeTx, setRevokeTx] = useState<string>();
@@ -279,10 +279,6 @@ function LicenseRow({
 
   function revoke() {
     if (licenseId === undefined) return;
-    if (
-      !window.confirm(`Revoke license #${licenseId} for ${license.label}? This cannot be undone.`)
-    )
-      return;
     setBusy(true);
     setError(undefined);
     write<null>(session.address, signer, (c) =>
@@ -290,6 +286,7 @@ function LicenseRow({
     )
       .then((r) => {
         if (r.hash) setRevokeTx(r.hash);
+        setPanel('none');
         onChange();
       })
       .catch((e: unknown) => setError(errorText(e)))
@@ -357,16 +354,36 @@ function LicenseRow({
             Download log
           </button>
           {license.status === 'Active' && (
+            <button
+              type="button"
+              className="danger"
+              onClick={() => setPanel(panel === 'revoke' ? 'none' : 'revoke')}
+            >
+              Revoke
+            </button>
+          )}
+        </div>
+      )}
+      {panel === 'revoke' && licenseId !== undefined && license.status === 'Active' && (
+        <Notice tone="warn">
+          <p>
+            Revoke license #{licenseId} for {license.label}? The partner can no longer download the
+            copy. This cannot be undone. A report can still be filed against it.
+          </p>
+          <div className="row">
             <ActionButton
               variant="danger"
               busy={busy}
               onClick={revoke}
               busyLabel="Waiting for wallet..."
             >
-              Revoke
+              Yes, revoke license #{licenseId}
             </ActionButton>
-          )}
-        </div>
+            <button type="button" className="secondary" onClick={() => setPanel('none')}>
+              Cancel
+            </button>
+          </div>
+        </Notice>
       )}
       {error && <Notice tone="bad">{error}</Notice>}
       {revokeTx && (
@@ -378,6 +395,7 @@ function LicenseRow({
         <ReportLeak
           session={session}
           licenseId={licenseId}
+          {...(reportId ? { reportId } : {})}
           onDone={(id) => {
             setReportId(id);
             onChange();
@@ -431,10 +449,13 @@ function Downloads({ session, licenseId }: { session: Session; licenseId: number
 function ReportLeak({
   session,
   licenseId,
+  reportId,
   onDone,
 }: {
   session: Session;
   licenseId: number;
+  /** The license's report, if it has one: the file then becomes a sighting on it. */
+  reportId?: number;
   onDone: (reportId: number) => void;
 }) {
   const { signer } = useSession();
@@ -513,7 +534,11 @@ function ReportLeak({
 
   return (
     <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
-      <h3>Report a leak against license #{licenseId}</h3>
+      <h3>
+        {reportId
+          ? `Add a sighting to report #${reportId}`
+          : `Report a leak against license #${licenseId}`}
+      </h3>
       <p className="muted">
         Upload the leaked file. LeakTrace looks for this license's canaries in it. If they are
         there, your wallet files the proof on the ledger: the license's salt and canary digests are
@@ -539,13 +564,19 @@ function ReportLeak({
           Public. {sourceBytes}/{MAX_SOURCE_BYTES} bytes.
         </div>
       </div>
-      <div className="field">
-        <label htmlFor={`note-${licenseId}`}>Public note (reports only)</label>
-        <textarea id={`note-${licenseId}`} value={note} onChange={(e) => setNote(e.target.value)} />
-        <div className="hint">
-          {noteBytes}/{MAX_NOTE_BYTES} bytes. Keep it factual: it stays on the ledger.
+      {!reportId && (
+        <div className="field">
+          <label htmlFor={`note-${licenseId}`}>Public note</label>
+          <textarea
+            id={`note-${licenseId}`}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="hint">
+            {noteBytes}/{MAX_NOTE_BYTES} bytes. Keep it factual: it stays on the ledger.
+          </div>
         </div>
-      </div>
+      )}
       <div className="row">
         <ActionButton
           variant="secondary"
