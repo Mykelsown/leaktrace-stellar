@@ -35,12 +35,24 @@ function asError(e: unknown, fallback: string): Error {
   return new Error(typeof message === 'string' && message ? message : fallback);
 }
 
+/** The kit's error when the wallet gave no address: its window was closed, missed or refused. */
+const isNotAllowed = (e: unknown) =>
+  /^Getting the address from .+ is not allowed/.test(
+    String((e as { message?: unknown } | undefined)?.message),
+  );
+
 /** Opens the wallet picker and returns the chosen account. */
 async function connect(): Promise<string> {
   try {
     const { address } = await kit().authModal();
     return address;
   } catch (e) {
+    if (isNotAllowed(e)) {
+      throw new Error(
+        'Your wallet did not connect. Its window may have been closed before you approved. Please try again and approve the request in your wallet.',
+        { cause: e },
+      );
+    }
     throw asError(e, 'No wallet was connected.');
   }
 }
