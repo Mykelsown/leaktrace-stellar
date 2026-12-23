@@ -12,7 +12,8 @@
 //! 3. Only the dataset owner licenses, revokes, reports and adds sightings.
 //! 4. Only the accused partner responds, once.
 //! 5. One claim per license, by its partner, for the exact licensed copy.
-//! 6. A report is accepted only if the revealed salt and digests match the commitment.
+//! 6. A report is accepted only if the partner claimed the copy, and the revealed salt and
+//!    digests match the commitment.
 //! 7. Only hashes and commitments are stored, never data or canaries.
 
 pub mod commitment;
@@ -215,8 +216,11 @@ impl LeakTrace {
     /// Files a leak report. The revealed salt and digests must reproduce the license's
     /// commitment. Returns the new report id.
     ///
-    /// Allowed on revoked licenses: leaks are often found long after a partner's contract
-    /// ends, and revoking must not let an ex-partner off the hook.
+    /// The partner must have claimed the copy: without their signature nothing shows they
+    /// ever had it, and an owner could leak an undelivered copy and blame them.
+    ///
+    /// Allowed on licenses revoked after the claim: leaks are often found long after a
+    /// partner's contract ends, and revoking must not let an ex-partner off the hook.
     #[allow(clippy::too_many_arguments)]
     pub fn file_report(
         env: Env,
@@ -232,6 +236,9 @@ impl LeakTrace {
     ) -> Result<u32, Error> {
         owner.require_auth();
         let license = owned_license(&env, &owner, license_id)?;
+        if license.claimed_at.is_none() {
+            return Err(Error::NotClaimed);
+        }
         if storage::report_for_license(&env, license_id).is_some() {
             return Err(Error::LicenseAlreadyReported);
         }
@@ -257,6 +264,8 @@ impl LeakTrace {
             license_id,
             matched_indices: matched_indices.clone(),
             total: license.canary_count,
+            salt: salt.clone(),
+            digests: digests.clone(),
             confidence_bps,
             evidence_hash,
             source,

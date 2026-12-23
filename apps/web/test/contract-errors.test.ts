@@ -4,9 +4,10 @@ import { CONTRACT_ERRORS, contractErrorCode, describeChainError } from '../src/l
 describe('contract errors', () => {
   it('covers every code the contract defines, in order', () => {
     expect(Object.keys(CONTRACT_ERRORS).map(Number)).toEqual(
-      Array.from({ length: 23 }, (_, i) => i + 1),
+      Array.from({ length: 24 }, (_, i) => i + 1),
     );
     expect(CONTRACT_ERRORS[22]!.name).toBe('LicenseAlreadyReported');
+    expect(CONTRACT_ERRORS[24]!.name).toBe('NotClaimed');
     expect(CONTRACT_ERRORS[13]!.name).toBe('DuplicateEvidence');
   });
 

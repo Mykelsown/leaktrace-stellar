@@ -49,6 +49,10 @@ export const CONTRACT_ERRORS: Record<number, { name: string; message: string }> 
     name: 'TooManySightings',
     message: 'This report already holds the most sightings allowed.',
   },
+  24: {
+    name: 'NotClaimed',
+    message: 'The partner has not signed for this copy, so it cannot be reported against them.',
+  },
 };
 
 /** The contract error code inside an error from the SDK or a wallet, if there is one. */

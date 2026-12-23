@@ -126,6 +126,12 @@ rejects "rule 3: non-owner issues license" 4 "$partner2" issue_license --owner "
   --dataset_id "$dataset" --partner "$partner_addr" --label "Stranger" \
   --commitment "$other_commitment" --copy_hash "$copy_hash" --canary_count 5
 
+report_args=(--license_id "$license" --digests "$digests" --matched_indices '[0,1,3,4]'
+  --confidence_bps 9200 --evidence_hash "$evidence_hash"
+  --source "smoke test" --note "4 of 5 canaries found")
+rejects "rule 6: report before the partner claims" 24 "$owner" file_report \
+  --owner "$owner_addr" --salt "$salt" "${report_args[@]}"
+
 rejects "rule 5: claim with wrong copy hash" 11 "$partner" claim_copy \
   --partner "$partner_addr" --license_id "$license" --copy_hash "$file_hash"
 rejects "rule 5: claim by another wallet" 5 "$partner2" claim_copy \
@@ -135,9 +141,6 @@ ok "rule 5: partner claims copy" "$partner" claim_copy \
 rejects "rule 5: second claim" 10 "$partner" claim_copy \
   --partner "$partner_addr" --license_id "$license" --copy_hash "$copy_hash"
 
-report_args=(--license_id "$license" --digests "$digests" --matched_indices '[0,1,3,4]'
-  --confidence_bps 9200 --evidence_hash "$evidence_hash"
-  --source "smoke test" --note "4 of 5 canaries found")
 rejects "rule 6: report with wrong salt" 12 "$owner" file_report \
   --owner "$owner_addr" --salt "$wrong_salt" "${report_args[@]}"
 rejects "rule 3: non-owner files report" 4 "$partner2" file_report \

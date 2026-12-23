@@ -55,6 +55,10 @@ pub struct Report {
     /// Which of the license's canaries were found, as positions in its digest list.
     pub matched_indices: Vec<u32>,
     pub total: u32,
+    /// The license's salt and canary digests, checked against its commitment. Kept here so
+    /// anyone with the leaked file can look for these digests in it at any time.
+    pub salt: BytesN<32>,
+    pub digests: Vec<BytesN<32>>,
     /// Confidence in basis points (0 to 10000).
     pub confidence_bps: u32,
     pub evidence_hash: BytesN<32>,

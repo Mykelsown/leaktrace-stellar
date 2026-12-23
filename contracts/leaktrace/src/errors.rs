@@ -43,4 +43,7 @@ pub enum Error {
     LicenseAlreadyReported = 22,
     /// A report holds at most `MAX_SIGHTINGS` sightings.
     TooManySightings = 23,
+    /// Rule 5: the partner never signed for this copy, so nothing shows they received it
+    /// and it cannot be reported against them.
+    NotClaimed = 24,
 }

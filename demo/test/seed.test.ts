@@ -84,6 +84,8 @@ class FakeLedger implements Ledger {
     });
   }
   async fileReport(_by: Identity, args: ReportArgs) {
+    // As the contract does: no report on a copy its partner never signed for.
+    if (!this.licenses[args.licenseId - 1]?.claimedAt) throw new Error('NotClaimed');
     return this.write('report', () => {
       this.reports.push({ id: this.reports.length + 1, args, sightings: [] });
     });

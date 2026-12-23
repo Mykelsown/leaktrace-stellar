@@ -86,6 +86,17 @@ fn issue(s: &Setup, partner: &Address, c: &Canaries) -> u32 {
     )
 }
 
+fn claim(s: &Setup, partner: &Address, license_id: u32) {
+    s.client.claim_copy(partner, &license_id, &hash(&s.env, 9));
+}
+
+/// A license whose copy the partner has signed for, as every report needs.
+fn issue_claimed(s: &Setup, partner: &Address, c: &Canaries) -> u32 {
+    let id = issue(s, partner, c);
+    claim(s, partner, id);
+    id
+}
+
 fn file(s: &Setup, license_id: u32, c: &Canaries, evidence: u8) -> Result<u32, Error> {
     match s.client.try_file_report(
         &s.owner,
@@ -337,13 +348,20 @@ fn rule5_rejects_wrong_partner_wrong_copy_and_revoked() {
 fn rule6_accepts_report_with_matching_reveal() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     let report = s.client.get_report(&report_id);
     assert_eq!(report.license_id, license_id);
     assert_eq!(report.matched_indices, vec![&s.env, 0u32, 2, 3, 4]);
     assert_eq!(report.total, 5);
     assert_eq!(report.confidence_bps, 9_200);
+    // The reveal stays readable, and still reproduces the commitment made at issue time.
+    assert_eq!(report.salt, c.salt);
+    assert_eq!(report.digests, c.digests);
+    assert_eq!(
+        commitment::compute(&s.env, &report.salt, &report.digests),
+        Some(s.client.get_license(&license_id).commitment)
+    );
     assert_eq!(report.evidence_hash, hash(&s.env, 50));
     assert!(report.sightings.is_empty());
     assert_eq!(
@@ -358,7 +376,7 @@ fn rule6_accepts_report_with_matching_reveal() {
 fn rule6_rejects_wrong_salt_digests_or_count() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
 
     let wrong_salt = Canaries {
         salt: hash(&s.env, 11),
@@ -433,7 +451,7 @@ fn sight(s: &Setup, owner: &Address, report_id: u32, evidence: u8) -> Result<(),
 fn rule2_one_report_per_license() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let first = file(&s, license_id, &c, 50).unwrap();
     // Neither the same leaked file nor a re-saved copy (new hash) makes a second report.
     assert_eq!(
@@ -450,7 +468,7 @@ fn rule2_one_report_per_license() {
     // Another license on the same dataset still gets its own report.
     let other_partner = Address::generate(&s.env);
     let other = canaries(&s.env, 20, 5);
-    let other_license = issue(&s, &other_partner, &other);
+    let other_license = issue_claimed(&s, &other_partner, &other);
     assert_eq!(file(&s, other_license, &other, 50), Ok(first + 1));
 }
 
@@ -458,7 +476,7 @@ fn rule2_one_report_per_license() {
 fn rule2_sightings_are_added_to_the_report() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     s.env.ledger().set_timestamp(1_766_000_500);
     assert_eq!(sight(&s, &s.owner, report_id, 51), Ok(()));
@@ -486,7 +504,7 @@ fn rule2_sightings_are_added_to_the_report() {
 fn rule2_same_leaked_file_cannot_be_recorded_twice() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     // The report's own file is not a new sighting.
     assert_eq!(
@@ -505,7 +523,7 @@ fn rule2_same_leaked_file_cannot_be_recorded_twice() {
 fn sightings_are_capped() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 200).unwrap();
     for i in 0..MAX_SIGHTINGS {
         assert_eq!(sight(&s, &s.owner, report_id, i as u8), Ok(()));
@@ -524,7 +542,7 @@ fn sightings_are_capped() {
 fn sightings_allowed_on_revoked_license() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     s.client.revoke_license(&s.owner, &license_id);
     assert_eq!(sight(&s, &s.owner, report_id, 51), Ok(()));
@@ -534,7 +552,7 @@ fn sightings_allowed_on_revoked_license() {
 fn rule3_only_owner_adds_sightings() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     assert_eq!(
         sight(&s, &s.partner, report_id, 51),
@@ -547,7 +565,7 @@ fn rule3_only_owner_adds_sightings() {
 fn rejects_bad_sighting_source() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     let too_long = s.client.try_add_sighting(
         &s.owner,
@@ -565,7 +583,7 @@ fn rejects_bad_sighting_source() {
 fn rule3_only_owner_files_reports() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let result = s.client.try_file_report(
         &s.partner,
         &license_id,
@@ -584,16 +602,36 @@ fn rule3_only_owner_files_reports() {
 fn reports_allowed_on_revoked_license() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     s.client.revoke_license(&s.owner, &license_id);
     assert!(file(&s, license_id, &c, 50).is_ok());
+}
+
+#[test]
+fn reports_refused_until_the_partner_claims() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    assert_eq!(file(&s, license_id, &c, 50), Err(Error::NotClaimed));
+    assert_eq!(s.client.counts().reports, 0);
+    claim(&s, &s.partner, license_id);
+    assert!(file(&s, license_id, &c, 50).is_ok());
+}
+
+#[test]
+fn reports_refused_on_license_revoked_before_claim() {
+    let s = setup();
+    let c = canaries(&s.env, 10, 5);
+    let license_id = issue(&s, &s.partner, &c);
+    s.client.revoke_license(&s.owner, &license_id);
+    assert_eq!(file(&s, license_id, &c, 50), Err(Error::NotClaimed));
 }
 
 #[test]
 fn rejects_bad_report_fields() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let try_file = |matched: Vec<u32>, confidence: u32, source: String, note: String| {
         s.client.try_file_report(
             &s.owner,
@@ -646,7 +684,7 @@ fn rejects_bad_report_fields() {
 fn rule4_accused_partner_responds_once() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
 
     let stranger = Address::generate(&s.env);
@@ -678,7 +716,7 @@ fn rule4_accused_partner_responds_once() {
 fn rejects_bad_responses() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     assert_eq!(
         s.client
@@ -732,7 +770,7 @@ fn writes_fail_without_signature() {
 fn report_event_carries_reveal() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     let events = s.env.events().all();
     let last = events.events().last().unwrap().clone();
@@ -751,7 +789,7 @@ fn report_event_carries_reveal() {
 fn sighting_emits_one_event() {
     let s = setup();
     let c = canaries(&s.env, 10, 5);
-    let license_id = issue(&s, &s.partner, &c);
+    let license_id = issue_claimed(&s, &s.partner, &c);
     let report_id = file(&s, license_id, &c, 50).unwrap();
     sight(&s, &s.owner, report_id, 51).unwrap();
     let events = s.env.events().all();
