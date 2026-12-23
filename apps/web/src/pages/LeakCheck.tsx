@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Art } from '../components/Art';
 import {
   ActionButton,
   Address,
@@ -48,6 +49,7 @@ export function LeakCheck({ sample = seededSample }: { sample?: Sample | undefin
   return (
     <div className="stack">
       <div className="page-head">
+        <Art name="check" size={148} />
         <h1>Leak check</h1>
         <p>
           Drop a leaked CSV to see whose copy it came from. No wallet needed. The file is checked
@@ -125,7 +127,7 @@ function CheckResult({ result }: { result: PublicLeakCheck }) {
       ))}
 
       {result.matches.map((m) => (
-        <div className="card" key={m.licenseId}>
+        <div className="card verdict" key={m.licenseId}>
           <div className="row spread">
             <div>
               <h2>Traced to {m.label}</h2>
@@ -134,7 +136,7 @@ function CheckResult({ result }: { result: PublicLeakCheck }) {
                 <Address value={m.partner} /> <Num of="license" id={m.licenseId} />
               </p>
             </div>
-            <div style={{ textAlign: 'right' }}>
+            <div className="score">
               <div className="stat">{percent(m.confidenceBps)}</div>
               <div className="faint">confidence</div>
             </div>

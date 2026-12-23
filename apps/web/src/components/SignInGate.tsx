@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { Session } from '../lib/api';
 import { useSession } from '../lib/session';
+import { Art } from './Art';
 import { ActionButton, Address, Notice } from './ui';
 
 /** Shows its children only to a signed-in wallet; otherwise explains and offers sign-in. */
@@ -14,7 +15,8 @@ export function SignInGate({
   const { address, session, signIn, signingIn, error } = useSession();
   if (session) return <>{children(session)}</>;
   return (
-    <div className="card stack" style={{ maxWidth: 560 }}>
+    <div className="card stack gate">
+      <Art name="signin" size={132} />
       <h2>Sign in with your wallet</h2>
       <p className="muted">
         The {role} view needs to know which wallet you are. Your wallet will show a short sign-in

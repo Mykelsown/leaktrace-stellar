@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Art } from '../components/Art';
 import { Link, Notice, Spinner, TxLink } from '../components/ui';
 import { explorerLink } from '../config';
 import { describeChainError, reads } from '../lib/chain';
@@ -28,6 +29,7 @@ export function Activity() {
   return (
     <div className="stack">
       <div className="page-head">
+        <Art name="activity" size={148} />
         <h1>Activity</h1>
         <p>
           Every write to the LeakTrace contract emits an event. These are the recent ones, read

@@ -1,5 +1,6 @@
 import { fileHash, toHex } from '@leaktrace/core';
 import { useState } from 'react';
+import { Art } from '../components/Art';
 import { SignInGate } from '../components/SignInGate';
 import {
   ActionButton,
@@ -24,6 +25,7 @@ export function Partner() {
   return (
     <div className="stack">
       <div className="page-head">
+        <Art name="partner" size={148} />
         <h1>Partner</h1>
         <p>
           Get the copies licensed to your wallet. You sign a claim on the ledger first, bound to the
@@ -252,7 +254,7 @@ function ReportAgainst({ session, licenseId }: { session: Session; licenseId: nu
   }
 
   return (
-    <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
+    <div className="stack divided">
       <Notice tone="bad">
         <strong>A leak report</strong> was filed against this copy on {formatTime(report.filed_at)}:{' '}
         {report.matched_indices.length} of {report.total} canaries found, confidence{' '}

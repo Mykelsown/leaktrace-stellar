@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Art } from '../components/Art';
 import { SignInGate } from '../components/SignInGate';
 import { ActionButton, FileDrop, Hash, Link, Notice, Num, Spinner, TxLink } from '../components/ui';
 import { api, ApiError, type DatasetSummary, type Session } from '../lib/api';
@@ -14,6 +15,7 @@ export function Owner() {
   return (
     <div className="stack">
       <div className="page-head">
+        <Art name="owner" size={148} />
         <h1>Data owner</h1>
         <p>
           Register a dataset, then license a canary-marked copy to each partner. Only the file's

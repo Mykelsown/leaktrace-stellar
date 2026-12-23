@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Art } from '../components/Art';
 import { SignInGate } from '../components/SignInGate';
 import {
   ActionButton,
@@ -60,6 +61,7 @@ function DatasetView({ session, datasetId }: { session: Session; datasetId: numb
   return (
     <div className="stack">
       <div className="page-head">
+        <Art name="register" size={148} />
         <h1>
           {dataset.name} <Num of="dataset" id={datasetId} />
         </h1>
@@ -543,7 +545,7 @@ function ReportLeak({
   }
 
   return (
-    <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
+    <div className="stack divided">
       <h3>
         {reportId ? `Add a sighting to the report on ${label}` : `Report a leak of ${label}'s copy`}
       </h3>

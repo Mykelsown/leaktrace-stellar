@@ -1,3 +1,4 @@
+import { Art } from '../components/Art';
 import { Address, Hash, Notice, Num, Spinner } from '../components/ui';
 import { VerifyReport } from '../components/VerifyReport';
 import { explorerLink } from '../config';
@@ -32,6 +33,7 @@ export function ReportPage({ reportId }: { reportId: number }) {
   return (
     <div className="stack">
       <div className="page-head">
+        <Art name="prove" size={148} />
         <h1>
           Leak report{dataset.data ? `: ${dataset.data.name}` : ''}{' '}
           <Num of="report" id={report.id} />
@@ -44,7 +46,7 @@ export function ReportPage({ reportId }: { reportId: number }) {
       </div>
 
       <div className="grid two">
-        <div className="card">
+        <div className="card verdict">
           <h2>What was found</h2>
           <div className="stat">
             {matched} of {report.total}
@@ -85,9 +87,7 @@ export function ReportPage({ reportId }: { reportId: number }) {
           <Spinner />
         ) : response.data ? (
           <>
-            <p>
-              <em>{response.data.text}</em>
-            </p>
+            <blockquote>{response.data.text}</blockquote>
             <p className="faint">Posted {formatTime(response.data.responded_at)}.</p>
           </>
         ) : (
