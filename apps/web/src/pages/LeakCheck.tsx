@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ActionButton, Address, Confidence, FileDrop, Hash, Notice } from '../components/ui';
+import { ActionButton, Address, Confidence, FileDrop, Hash, Link, Notice } from '../components/ui';
 import { api, ApiError, type PublicLeakCheck } from '../lib/api';
 import { percent, plural } from '../lib/format';
+import { loadSample, sample as seededSample, type Sample } from '../lib/sample';
 
 const KIND_LABEL: Record<string, string> = {
   name: 'name',
@@ -14,19 +15,20 @@ const KIND_LABEL: Record<string, string> = {
   text: 'text',
 };
 
-export function LeakCheck() {
+export function LeakCheck({ sample = seededSample }: { sample?: Sample | undefined }) {
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<PublicLeakCheck>();
 
-  async function check() {
-    if (!file) return;
+  async function check(target: () => Promise<File>) {
     setBusy(true);
     setError(undefined);
     setResult(undefined);
     try {
-      setResult(await api.leakCheck(file));
+      const chosen = await target();
+      setFile(chosen);
+      setResult(await api.leakCheck(chosen));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'The check failed. Please try again.');
     } finally {
@@ -49,10 +51,40 @@ export function LeakCheck() {
       <div className="card stack">
         <FileDrop file={file} onFile={(f) => (setFile(f), setResult(undefined))} />
         <div className="row">
-          <ActionButton onClick={check} busy={busy} disabled={!file} busyLabel="Checking...">
+          <ActionButton
+            onClick={() => file && void check(async () => file)}
+            busy={busy}
+            disabled={!file}
+            busyLabel="Checking..."
+          >
             Check this file
           </ActionButton>
         </div>
+        {sample && (
+          <div className="row">
+            <span className="muted">No file to hand?</span>
+            <ActionButton
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void check(() => loadSample(sample))}
+            >
+              Try the sample leak
+            </ActionButton>
+            <a href={sample.url} download="sample-leak.csv">
+              Download sample leak
+            </a>
+            <span className="faint">
+              Synthetic data: a disguised copy of one demo partner's file.
+              {sample.reportId !== undefined && (
+                <>
+                  {' '}
+                  It is on <Link to={`/reports/${sample.reportId}`}>report #{sample.reportId}</Link>
+                  .
+                </>
+              )}
+            </span>
+          </div>
+        )}
         {error && <Notice tone="bad">{error}</Notice>}
       </div>
 

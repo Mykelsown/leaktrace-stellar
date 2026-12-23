@@ -30,6 +30,25 @@ async function checkWith(result: PublicLeakCheck | Response) {
 }
 
 describe('Leak check page', () => {
+  it('offers no sample when this contract has none', () => {
+    render(<LeakCheck sample={undefined} />);
+    expect(screen.queryByText('Download sample leak')).toBeNull();
+  });
+
+  it('checks the sample leak in one click, sending its exact bytes', async () => {
+    const csv = 'x@example.com,+44 (7700) 900-123\n';
+    const fetch = vi.fn(async (...[url]: [string, RequestInit?]) =>
+      url === '/sample.csv' ? new Response(csv) : Response.json(base),
+    );
+    vi.stubGlobal('fetch', fetch);
+    render(<LeakCheck sample={{ url: '/sample.csv', reportId: 1 }} />);
+    expect(screen.getByText('Download sample leak').getAttribute('href')).toBe('/sample.csv');
+    fireEvent.click(screen.getByRole('button', { name: 'Try the sample leak' }));
+    expect(await screen.findByText(/No canaries found/)).toBeTruthy();
+    const sent = (fetch.mock.calls[1]![1]!.body as FormData).get('file') as File;
+    expect(sent.size).toBe(csv.length);
+  });
+
   it('needs a file before checking', () => {
     render(<LeakCheck />);
     expect(
