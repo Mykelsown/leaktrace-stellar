@@ -10,9 +10,10 @@ When a customer file shared with delivery firms, credit bureaus and vendors turn
 
 No wallet needed:
 
-1. Open [Leak check](https://leaktrace.mykelsown.workers.dev/check) and press **Try the sample leak**. The file is a disguised copy of one demo partner's data: no header, columns reordered, phone numbers reformatted, 30% of the customers removed and unrelated rows mixed in.
-2. It traces to Courier Co. Follow the link to its report, which is read straight from the ledger.
-3. Open [Activity](https://leaktrace.mykelsown.workers.dev/activity) for the contract's events.
+1. Open [Leak check](https://leaktrace.mykelsown.workers.dev/check) and press **Try the sample leak**. The file is a disguised copy of one partner's **Loan Applicants 2026** file: no header, columns reordered, phone numbers reformatted, 30% of the applicants removed and unrelated rows mixed in.
+2. It traces to **Collections Agency**. Follow the link to its report, which is read straight from the ledger.
+3. To check that without trusting us, download the sample, press **Verify this yourself** on the report and choose the file. Your browser compares it with the digests on the ledger.
+4. Open [Activity](https://leaktrace.mykelsown.workers.dev/activity) for the contract's events.
 
 To go through it as an owner, connect a testnet wallet that can sign messages (Varial, xBull, LOBSTR or Hana), register a CSV of at least 20 rows, and license a copy to a second account.
 
@@ -39,11 +40,11 @@ A license can be revoked, which stops downloads. A license revoked after its cop
 
 ## What is real and what is simulated
 
-|              |                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| Real         | The contract on testnet, every transaction, canary generation, matching, encryption, wallet sign-in                                  |
-| Simulated    | The demo's customers, partners and leak. All people are invented; the accounts are throwaway testnet accounts run by the seed script |
-| Not included | Searching the internet for leaks. You bring the suspicious file. No AI is used                                                       |
+|              |                                                                                                                                                    |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real         | The contract on testnet, every transaction, canary generation, matching, encryption, wallet sign-in                                                |
+| Simulated    | The demo's three datasets, its companies and the leak. All people are invented; the accounts are throwaway testnet accounts run by the seed script |
+| Not included | Searching the internet for leaks. You bring the suspicious file. No AI is used                                                                     |
 
 ## Run it yourself
 

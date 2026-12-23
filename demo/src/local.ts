@@ -1,6 +1,6 @@
 /**
  * Gives a local API the demo's private side, so the sample leak traces without any account
- * or key. Only Courier Co's canaries are included: they became public when its report was
+ * or key. Only the leaker's canaries are included: they became public when its report was
  * filed. The other partners' canaries stay with the hosted site, as they would in real use.
  */
 import {
@@ -17,7 +17,7 @@ import {
 } from '@leaktrace/core';
 import type { LicenseRecord, Repo } from '../../apps/api/src/data/repo.js';
 import { canariesIn } from './files.js';
-import type { SeedRecord } from './seed.js';
+import { LEAKER, type SeedRecord } from './seed.js';
 
 const encode = (text: string) => new TextEncoder().encode(text);
 
@@ -25,16 +25,17 @@ const encode = (text: string) => new TextEncoder().encode(text);
 export async function restoreDemo(
   repo: Repo,
   record: SeedRecord,
-  files: { customers: string; courierCopy: string },
+  files: { master: string; leakerCopy: string },
   now = Math.floor(Date.now() / 1000),
 ): Promise<boolean> {
-  const courier = record.partners.find((p) => p.label === 'Courier Co');
-  if (!record.dataset || !record.reveal || !courier) throw new Error('the demo is not seeded');
-  if (await repo.getLicense(courier.licenseId)) return false;
+  const leaker = record.partners.find((p) => p.label === LEAKER);
+  const dataset = record.datasets.find((d) => d.id === leaker?.datasetId);
+  if (!dataset || !record.reveal || !leaker) throw new Error('the demo is not seeded');
+  if (await repo.getLicense(leaker.licenseId)) return false;
 
-  const rows = parseCsv(files.customers);
+  const rows = parseCsv(files.master);
   const profile = profileDataset(rows);
-  const canaries = canariesIn(files.courierCopy, files.customers);
+  const canaries = canariesIn(files.leakerCopy, files.master);
 
   // The same check anyone can make with the published reveal: every canary row must hash to
   // one of the digests, and their order in the commitment comes from there.
@@ -54,36 +55,36 @@ export async function restoreDemo(
     {
       draftId: datasetDraft,
       owner: record.owner,
-      name: record.dataset.name,
-      fileHash: toHex(fileHash(encode(files.customers))),
+      name: dataset.name,
+      fileHash: toHex(fileHash(encode(files.master))),
       rowCount: rows.length - 1,
       profile,
       createdAt: now,
-      chainId: record.dataset.id,
+      chainId: dataset.id,
     },
-    encode(files.customers),
+    encode(files.master),
   );
-  await repo.linkDataset(record.dataset.id, datasetDraft);
+  await repo.linkDataset(dataset.id, datasetDraft);
 
-  const copyRows = parseCsv(files.courierCopy).map((row) => JSON.stringify(row));
+  const copyRows = parseCsv(files.leakerCopy).map((row) => JSON.stringify(row));
   const license: LicenseRecord = {
     draftId: licenseDraft,
-    datasetId: record.dataset.id,
+    datasetId: dataset.id,
     owner: record.owner,
-    partner: courier.address,
-    label: courier.label,
+    partner: leaker.address,
+    label: leaker.label,
     canaries: ordered,
     canonical: ordered.map((row) => canonicalRow(schemaOf(profile), row)),
     positions: ordered.map((row) => copyRows.indexOf(JSON.stringify(row)) - 1),
     salt: record.reveal.salt,
     digests: record.reveal.digests,
     commitment: toHex(commitment(salt, digests)),
-    copyHash: toHex(fileHash(encode(files.courierCopy))),
+    copyHash: toHex(fileHash(encode(files.leakerCopy))),
     createdAt: now,
-    chainId: courier.licenseId,
+    chainId: leaker.licenseId,
   };
-  await repo.saveLicense(license, encode(files.courierCopy));
-  await repo.linkLicense(courier.licenseId, licenseDraft);
+  await repo.saveLicense(license, encode(files.leakerCopy));
+  await repo.linkLicense(leaker.licenseId, licenseDraft);
   await repo.indexForPartner(license);
   return true;
 }

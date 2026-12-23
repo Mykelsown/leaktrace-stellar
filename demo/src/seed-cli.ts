@@ -12,7 +12,15 @@ import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { parseArgs } from 'node:util';
 import { demoIdentity, PREFIX, type Identity } from './identities.js';
 import { ContractLedger } from './ledger.js';
-import { PARTNERS, revokeCourier, seed, type SeedRecord } from './seed.js';
+import {
+  AlreadySeeded,
+  DATASETS,
+  LEAKER_COPY,
+  PARTNERS,
+  revokeLeaker,
+  seed,
+  type SeedRecord,
+} from './seed.js';
 import { Site } from './site.js';
 
 // Node gives each address 250 ms to connect, which slow connections often miss.
@@ -41,8 +49,9 @@ const site = new Site(new URL(values.site).origin);
 console.log(`Contract   ${deployment.contractId} (testnet, "${values.deployment}")
 Site       ${site.origin}
 Accounts   ${['owner', ...PARTNERS.map((p) => p.role)].map((r) => PREFIX + r).join(', ')}
-Steps      register 1 dataset, issue and claim 3 licenses, file 1 report, add 1 sighting,
-           post 1 response, revoke 1 license (11 transactions, paid in free test XLM)`);
+Datasets   ${DATASETS.map((d) => d.name).join(', ')}
+Steps      register 3 datasets, issue and claim 5 licenses, file 1 report, add 1 sighting,
+           post 1 response, revoke 1 license (17 transactions, paid in free test XLM)`);
 if (!values.yes) {
   console.log('\nNothing was sent. Add --yes to run it.');
   process.exit(0);
@@ -63,7 +72,7 @@ const identity = (role: string) => {
 const ledger = new ContractLedger(deployment.contractId);
 const log = (line: string) => console.log(line);
 
-const { record, files } = await seed({
+const result = await seed({
   site,
   ledger,
   identity,
@@ -71,9 +80,14 @@ const { record, files } = await seed({
   ...(previous ? { previous } : {}),
   save,
   log,
+}).catch((error: unknown) => {
+  if (!(error instanceof AlreadySeeded)) throw error;
+  console.log('\nNothing to do: this contract already has the whole demo.');
+  process.exit(0);
 });
-await writeFile(new URL('customers.csv', data), files.customers);
-await writeFile(new URL('courier-copy.csv', data), files.courierCopy);
+const { record, files } = result;
+for (const [name, csv] of Object.entries(files.masters)) await writeFile(new URL(name, data), csv);
+await writeFile(new URL(LEAKER_COPY, data), files.leakerCopy);
 await writeFile(new URL('sample-leak.csv', data), files.sampleLeak);
-await revokeCourier({ ledger, identity, save, log }, record);
+await revokeLeaker({ ledger, identity, save, log }, record);
 console.log(`\nReport: ${site.origin}/reports/${record.reportId}\nSaved:  demo/data`);

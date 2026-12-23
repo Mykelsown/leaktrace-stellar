@@ -9,6 +9,7 @@ import {
   seededRandom,
   shuffle,
   writeCsv,
+  type Random,
   type Row,
 } from '@leaktrace/core';
 
@@ -21,23 +22,24 @@ const LAST =
     ' ',
   );
 const CITIES = ['Leeds', 'Bristol', 'Cardiff', 'Glasgow', 'Norwich', 'Exeter', 'Derby', 'Swansea'];
-const PLANS = ['Basic', 'Plus', 'Family', 'Business'];
-
-export const HEADER = [
-  'Full Name',
-  'Phone',
-  'Email',
-  'City',
-  'Date Joined',
-  'Plan',
-  'Monthly Spend',
-];
-
 const two = (n: number) => String(n).padStart(2, '0');
+const date2026 = (rng: Random) =>
+  `2026-${two(randomInt(rng, 1, 11))}-${two(randomInt(rng, 1, 28))}`;
+const pence = (rng: Random, min: number, max: number) =>
+  `${randomInt(rng, min, max)}.${two(randomInt(rng, 0, 99))}`;
 
-function people(count: number, seed: number, emailPrefix = ''): Row[] {
-  const rng = seededRandom(seed);
-  // Each phone number is used once, so a row can be told apart by any identifying column.
+interface Person {
+  name: string;
+  phone: string;
+  email: string;
+}
+
+/**
+ * Everyone in the demo, in one fixed order. Each file takes its own stretch of the list, so
+ * nobody is in two files and every phone, name and email points to one row.
+ */
+const PEOPLE: Person[] = (() => {
+  const rng = seededRandom(2026);
   const phones = shuffle(
     rng,
     Array.from({ length: 1000 }, (_, i) => `07700 900${String(i).padStart(3, '0')}`),
@@ -46,23 +48,114 @@ function people(count: number, seed: number, emailPrefix = ''): Row[] {
     rng,
     FIRST.flatMap((f) => LAST.map((l) => [f, l] as const)),
   );
-  return Array.from({ length: count }, (_, i) => {
-    const [first, last] = names[i]!;
-    return [
-      `${first} ${last}`,
-      phones[i]!,
-      `${emailPrefix}${first}.${last}@example.com`.toLowerCase(),
-      pick(rng, CITIES),
-      `${randomInt(rng, 2019, 2025)}-${two(randomInt(rng, 1, 12))}-${two(randomInt(rng, 1, 28))}`,
-      pick(rng, PLANS),
-      `${randomInt(rng, 8, 240)}.${two(randomInt(rng, 0, 99))}`,
-    ];
-  });
+  return names.map(([first, last], i) => ({
+    name: `${first} ${last}`,
+    phone: phones[i]!,
+    email: `${first}.${last}@example.com`.toLowerCase(),
+  }));
+})();
+
+const LOANS = PEOPLE.slice(0, 450);
+const CLAIMS = PEOPLE.slice(450, 630);
+const ORDERS = PEOPLE.slice(630, 850);
+const STRANGERS = PEOPLE.slice(850, 890);
+
+const EMPLOYMENT = ['Full-time', 'Part-time', 'Self-employed', 'Contract', 'Retired', 'Student'];
+const PURPOSES = [
+  'Home improvement',
+  'Car',
+  'Debt consolidation',
+  'Wedding',
+  'Education',
+  'Medical',
+];
+
+function loanRows(people: readonly Person[], seed: number): Row[] {
+  const rng = seededRandom(seed);
+  return people.map(({ name, phone, email }) => [
+    name,
+    phone,
+    email,
+    pick(rng, CITIES),
+    date2026(rng),
+    pick(rng, EMPLOYMENT),
+    pick(rng, PURPOSES),
+    String(randomInt(rng, 1000, 35000)),
+  ]);
 }
 
-/** The owner's master file: 500 invented customers, the same on every run. */
-export function customersCsv(): string {
-  return writeCsv([HEADER, ...people(500, 2026)]);
+/** Loan Applicants 2026: 450 invented people, the same on every run. This file leaks. */
+export function loanApplicantsCsv(): string {
+  return writeCsv([
+    [
+      'Full Name',
+      'Phone',
+      'Email',
+      'City',
+      'Application Date',
+      'Employment',
+      'Loan Purpose',
+      'Loan Amount',
+    ],
+    ...loanRows(LOANS, 11),
+  ]);
+}
+
+/** Reference numbers such as POL-482913, each used once. */
+function references(rng: Random, prefix: string, count: number): string[] {
+  const used = new Set<string>();
+  while (used.size < count) used.add(`${prefix}-${randomInt(rng, 100000, 999999)}`);
+  return [...used];
+}
+
+const CLAIM_TYPES = ['Motor', 'Home', 'Travel', 'Health', 'Pet'];
+
+/** Insurance Claims 2026: 180 other invented people. */
+export function insuranceClaimsCsv(): string {
+  const rng = seededRandom(12);
+  const policies = references(rng, 'POL', CLAIMS.length);
+  return writeCsv([
+    ['Full Name', 'Phone', 'Email', 'Policy Number', 'Claim Type', 'Claim Date', 'Claim Amount'],
+    ...CLAIMS.map(({ name, phone, email }, i) => [
+      name,
+      phone,
+      email,
+      policies[i]!,
+      pick(rng, CLAIM_TYPES),
+      date2026(rng),
+      pence(rng, 80, 9500),
+    ]),
+  ]);
+}
+
+const PRODUCTS = ['Clothing', 'Electronics', 'Homeware', 'Books', 'Toys', 'Garden'];
+
+/** Online Store Orders 2026: 220 other invented people. */
+export function storeOrdersCsv(): string {
+  const rng = seededRandom(13);
+  const orders = references(rng, 'ORD', ORDERS.length);
+  return writeCsv([
+    [
+      'Full Name',
+      'Phone',
+      'Email',
+      'City',
+      'Order Number',
+      'Order Date',
+      'Product Type',
+      'Order Total',
+    ],
+    ...ORDERS.map(({ name, phone, email }, i) => [
+      name,
+      phone,
+      email,
+      pick(rng, CITIES),
+      orders[i]!,
+      date2026(rng),
+      pick(rng, PRODUCTS),
+      pence(rng, 6, 640),
+    ]),
+  ]);
 }
 
 /** The rows a partner's copy has that the master does not: its canaries, in file order. */
@@ -77,27 +170,28 @@ const reformatPhone = (phone: string) =>
 
 /**
  * The sample leak, as someone hiding its origin might post it: no header, columns
- * reordered, phones reformatted, 30% of customers and one canary gone, and rows from an
- * unrelated list mixed in. Same copy in, same file out.
+ * reordered, names in capitals, phones reformatted, 30% of applicants and one canary gone,
+ * and rows from an unrelated list mixed in. Same copy in, same file out.
  */
 export function sampleLeak(copyCsv: string, masterCsv: string): string {
   const rng = seededRandom(41);
   const canaries = canariesIn(copyCsv, masterCsv);
-  const customers = shuffle(rng, parseCsv(masterCsv).slice(1));
+  const applicants = shuffle(rng, parseCsv(masterCsv).slice(1));
   const rows = shuffle(rng, [
-    ...customers.slice(0, Math.round(customers.length * 0.7)),
+    ...applicants.slice(0, Math.round(applicants.length * 0.7)),
     ...canaries.slice(1),
-    ...people(40, 77, 'list.'),
+    ...loanRows(STRANGERS, 77),
   ]);
   return writeCsv(
-    rows.map(([name, phone, email, city, joined, plan, spend]) => [
+    rows.map(([name, phone, email, city, applied, employment, purpose, amount]) => [
       email!,
       reformatPhone(phone!),
       name!.toUpperCase(),
-      plan!,
-      spend!,
+      amount!,
+      purpose!,
       city!,
-      joined!,
+      employment!,
+      applied!,
     ]),
   );
 }
@@ -105,13 +199,13 @@ export function sampleLeak(copyCsv: string, masterCsv: string): string {
 /** A second sighting: a smaller extract with renamed columns and three of the canaries. */
 export function mirrorLeak(copyCsv: string, masterCsv: string): string {
   const rng = seededRandom(43);
-  const customers = shuffle(rng, parseCsv(masterCsv).slice(1));
+  const applicants = shuffle(rng, parseCsv(masterCsv).slice(1));
   const rows = shuffle(rng, [
-    ...customers.slice(0, 120),
+    ...applicants.slice(0, 120),
     ...canariesIn(copyCsv, masterCsv).slice(0, 3),
   ]);
   return writeCsv([
-    ['contact', 'mail', 'mobile', 'town', 'since'],
-    ...rows.map(([name, phone, email, city, joined]) => [name!, email!, phone!, city!, joined!]),
+    ['contact', 'mail', 'mobile', 'town', 'applied'],
+    ...rows.map(([name, phone, email, city, applied]) => [name!, email!, phone!, city!, applied!]),
   ]);
 }

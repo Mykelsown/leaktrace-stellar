@@ -11,7 +11,7 @@ import { loadConfig } from '../../apps/api/src/config.js';
 import { createStore } from '../../apps/api/src/data/index.js';
 import { Repo } from '../../apps/api/src/data/repo.js';
 import { restoreDemo } from './local.js';
-import type { SeedRecord } from './seed.js';
+import { LEAKED, LEAKER_COPY, type SeedRecord } from './seed.js';
 
 const root = new URL('../../', import.meta.url);
 const text = (path: string) => readFile(new URL(path, root), 'utf8');
@@ -50,8 +50,8 @@ const env = {
 };
 if (record) {
   await restoreDemo(new Repo(createStore(loadConfig(env))), record, {
-    customers: await text('demo/data/customers.csv'),
-    courierCopy: await text('demo/data/courier-copy.csv'),
+    master: await text(`demo/data/${LEAKED.file}`),
+    leakerCopy: await text(`demo/data/${LEAKER_COPY}`),
   });
 }
 

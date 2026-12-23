@@ -10,7 +10,15 @@ import { MemoryBlobs, TEST_CONTRACT, testConfig } from '../../apps/api/test/help
 import type { Identity } from '../src/identities.js';
 import type { Ledger, ReportArgs } from '../src/ledger.js';
 import { restoreDemo } from '../src/local.js';
-import { revokeCourier, seed, type SeedDeps, type SeedRecord } from '../src/seed.js';
+import {
+  AlreadySeeded,
+  LEAKED,
+  revokeLeaker,
+  seed,
+  type SeedDeps,
+  type SeedFiles,
+  type SeedRecord,
+} from '../src/seed.js';
 import { Site } from '../src/site.js';
 
 /** One ledger seen from both sides: the seed writes to it and the API reads it. */
@@ -162,12 +170,13 @@ beforeEach(() => {
 
 const STORY = [
   ...['register', 'issue', 'issue', 'issue', 'claim', 'claim', 'claim'],
+  ...['register', 'issue', 'claim', 'register', 'issue', 'claim'],
   ...['report', 'sighting', 'respond', 'revoke'],
 ];
 
 async function runAll() {
   const result = await seed(deps);
-  await revokeCourier(deps, result.record);
+  await revokeLeaker(deps, result.record);
   return result;
 }
 
@@ -175,13 +184,27 @@ describe('seeding the demo', () => {
   it('plays the whole story once, in order', async () => {
     const { record, files } = await runAll();
     expect(ledger.writes).toEqual(STORY);
-    expect(record.partners.map((p) => p.label)).toEqual([
-      'Courier Co',
-      'Credit Bureau',
-      'AI Vendor',
+    expect(record.datasets.map((d) => d.name)).toEqual([
+      'Loan Applicants 2026',
+      'Insurance Claims 2026',
+      'Online Store Orders 2026',
     ]);
+    expect(record.partners.map((p) => [p.label, p.datasetId])).toEqual([
+      ['Credit Bureau', 1],
+      ['Collections Agency', 1],
+      ['Fraud Screening AI', 1],
+      ['Claims Assessor', 2],
+      ['Delivery Company', 3],
+    ]);
+    expect(ledger.reports[0]!.args.licenseId).toBe(2);
     expect(ledger.reports[0]!.args.matchedIndices).toHaveLength(4);
-    expect(ledger.licenses.map((l) => l.status)).toEqual(['Revoked', 'Active', 'Active']);
+    expect(ledger.licenses.map((l) => l.status)).toEqual([
+      'Active',
+      'Revoked',
+      'Active',
+      'Active',
+      'Active',
+    ]);
     expect(Object.keys(saved!.transactions)).toHaveLength(STORY.length);
     // The sample file is the very file on the report, so anyone can match it to the ledger.
     expect(toHex(fileHash(new TextEncoder().encode(files.sampleLeak)))).toBe(
@@ -191,7 +214,8 @@ describe('seeding the demo', () => {
 
   it('saves nothing about the partners who did not leak', async () => {
     await runAll();
-    const others = ledger.licenses.slice(1);
+    const others = ledger.licenses.filter((l) => l.label !== 'Collections Agency');
+    expect(others).toHaveLength(4);
     for (const l of others) expect(JSON.stringify(saved)).not.toContain(l.commitment);
     expect(saved!.reveal!.digests).toEqual(ledger.reports[0]!.args.digests);
   });
@@ -240,29 +264,37 @@ describe('seeding the demo', () => {
 
   it('changes nothing when the deployment is already seeded', async () => {
     await runAll();
-    await expect(seed(deps)).rejects.toThrow('already fully seeded');
+    await expect(seed(deps)).rejects.toThrow(AlreadySeeded);
     expect(ledger.writes).toEqual(STORY);
   });
+});
+
+/** What the local demo reads from demo/data. */
+const local = ({ masters, leakerCopy }: SeedFiles) => ({
+  master: masters[LEAKED.file]!,
+  leakerCopy,
 });
 
 describe('the local demo', () => {
   it('traces the sample leak from the published files alone', async () => {
     const { record, files } = await runAll();
-    const local = appOver(ledger);
-    expect(await restoreDemo(local.repo, record, files)).toBe(true);
-    expect(await restoreDemo(local.repo, record, files)).toBe(false);
-    const { matches } = await local.site.leakCheck(files.sampleLeak);
-    expect(matches).toMatchObject([{ licenseId: 1, label: 'Courier Co', matched: 4, total: 5 }]);
-    const license = (await local.repo.getLicense(1))!;
-    expect(license.commitment).toBe(ledger.licenses[0]!.commitment);
-    expect(license.copyHash).toBe(ledger.licenses[0]!.copyHash);
+    const app = appOver(ledger);
+    expect(await restoreDemo(app.repo, record, local(files))).toBe(true);
+    expect(await restoreDemo(app.repo, record, local(files))).toBe(false);
+    const { matches } = await app.site.leakCheck(files.sampleLeak);
+    expect(matches).toMatchObject([
+      { licenseId: 2, label: 'Collections Agency', matched: 4, total: 5 },
+    ]);
+    const license = (await app.repo.getLicense(2))!;
+    expect(license.commitment).toBe(ledger.licenses[1]!.commitment);
+    expect(license.copyHash).toBe(ledger.licenses[1]!.copyHash);
   });
 
   it('refuses files that do not match the canaries revealed on the ledger', async () => {
     const { record, files } = await runAll();
     const { repo } = appOver(ledger);
-    const courierCopy = files.courierCopy.replaceAll('@example.com', '@example.org');
-    await expect(restoreDemo(repo, record, { ...files, courierCopy })).rejects.toThrow(
+    const leakerCopy = files.leakerCopy.replaceAll('@example.com', '@example.org');
+    await expect(restoreDemo(repo, record, { ...local(files), leakerCopy })).rejects.toThrow(
       'does not match the canaries',
     );
   });

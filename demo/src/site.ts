@@ -122,8 +122,8 @@ export class Site {
     };
     return {
       datasets: () => get<DatasetView[]>('/api/datasets/mine'),
-      uploadDataset: (name, csv) =>
-        upload<DatasetView>('/api/datasets', { name, file: csvFile(csv, 'customers.csv') }),
+      uploadDataset: (name, csv, file) =>
+        upload<DatasetView>('/api/datasets', { name, file: csvFile(csv, file) }),
       // Confirming twice is fine, so a lost answer can be asked for again.
       confirmDataset: async (draftId, datasetId) => {
         await withRetry(() =>
@@ -162,7 +162,7 @@ export class Site {
 
 export interface Account {
   datasets(): Promise<DatasetView[]>;
-  uploadDataset(name: string, csv: string): Promise<DatasetView>;
+  uploadDataset(name: string, csv: string, file: string): Promise<DatasetView>;
   confirmDataset(draftId: string, datasetId: number): Promise<void>;
   licenses(datasetId: number): Promise<LicenseView[]>;
   prepareLicense(datasetId: number, partner: string, label: string): Promise<LicenseView>;
