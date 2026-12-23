@@ -45,9 +45,9 @@ export interface VerifyResult {
 /** Rows sampled to work out what each leaked column holds. */
 const SAMPLE = 500;
 /** Hashes tried before giving up, so an unrelated file cannot hang the page. */
-const MIN_HASH_BUDGET = 300_000;
+const MIN_HASH_BUDGET = 100_000;
 const HASHES_PER_ROW = 12;
-const STEP_BUDGET = 200_000;
+const STEP_BUDGET = 100_000;
 
 /** One way to read a leaked column as a master column, with how unlikely it is. */
 interface Reading {
