@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { Hono, type Context } from 'hono';
 import type { Config } from '../config.js';
@@ -7,16 +7,29 @@ import type { LeakCheckService } from '../services/leak-check.js';
 import { requireSession, type AuthEnv } from './auth.js';
 import { parseId, uploadedFile } from './util.js';
 
+/** Same names as in apps/forwarder/src/worker.ts. */
+const PROXY_SECRET_HEADER = 'x-leaktrace-proxy-secret';
+const FORWARDED_IP_HEADER = 'x-leaktrace-client-ip';
+
+/** The visitor's address from our own forwarder; undefined unless it proves itself. */
+function forwardedIp(c: Context, config: Config): string | undefined {
+  const given = c.req.header(PROXY_SECRET_HEADER);
+  if (!config.proxySecret || !given) return undefined;
+  const hash = (value: string) => createHash('sha256').update(value).digest();
+  if (!timingSafeEqual(hash(given), hash(config.proxySecret))) return undefined;
+  return c.req.header(FORWARDED_IP_HEADER)?.trim() || undefined;
+}
+
 /**
  * An opaque key for the caller: a salted hash of their IP, so raw addresses are never
- * stored. The IP comes from the trusted proxy header when one is configured, else from
- * the socket.
+ * stored. The IP comes from our forwarder when the request proves it came through it, else
+ * from the trusted proxy header when one is configured, else from the socket.
  */
 export function clientKey(c: Context, config: Config): string {
-  let ip: string | undefined;
-  if (config.clientIpHeader) {
+  let ip = forwardedIp(c, config);
+  if (!ip && config.clientIpHeader) {
     ip = c.req.header(config.clientIpHeader)?.split(',')[0]?.trim();
-  } else {
+  } else if (!ip) {
     try {
       ip = getConnInfo(c).remote.address;
     } catch {

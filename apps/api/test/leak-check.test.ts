@@ -237,4 +237,39 @@ describe('leak check probing defences', () => {
     expect(keys).not.toContain('203.0.113.7');
     expect(keys).not.toContain('198.51.100.9');
   });
+
+  it('counts visitors apart behind the forwarder, and only believes it with the secret', async () => {
+    const secret = 'p'.repeat(64);
+    const { check } = await setup({
+      LEAK_CHECKS_PER_HOUR: '1',
+      CLIENT_IP_HEADER: 'x-test-ip',
+      PROXY_SECRET: secret,
+    });
+    const status = async (visitor: string, proof: string, socket: string) =>
+      (
+        await check(customersCsv(), {
+          'x-test-ip': socket,
+          'x-leaktrace-client-ip': visitor,
+          'x-leaktrace-proxy-secret': proof,
+        })
+      ).status;
+    // Two visitors through the forwarder, which has one address of its own.
+    expect(await status('203.0.113.7', secret, '192.0.2.1')).toBe(200);
+    expect(await status('203.0.113.8', secret, '192.0.2.1')).toBe(200);
+    expect(await status('203.0.113.7', secret, '192.0.2.1')).toBe(429);
+    // Without the secret, changing the header does not buy more checks.
+    expect(await status('203.0.113.9', 'guess', '192.0.2.2')).toBe(200);
+    expect(await status('203.0.113.10', 'guess', '192.0.2.2')).toBe(429);
+  });
+
+  it('ignores forwarder headers when no secret is configured', async () => {
+    const { check } = await setup({ LEAK_CHECKS_PER_HOUR: '1', CLIENT_IP_HEADER: 'x-test-ip' });
+    const from = (visitor: string) => ({
+      'x-test-ip': '192.0.2.3',
+      'x-leaktrace-client-ip': visitor,
+      'x-leaktrace-proxy-secret': '',
+    });
+    expect((await check(customersCsv(), from('203.0.113.7'))).status).toBe(200);
+    expect((await check(customersCsv(), from('203.0.113.8'))).status).toBe(429);
+  });
 });

@@ -64,6 +64,7 @@ describe('config', () => {
       expect(String(error)).not.toContain('hunter2');
     }
     expect(() => loadConfig({ ...base, PORT: 'abc' })).toThrow(/PORT/);
+    expect(() => loadConfig({ ...base, PROXY_SECRET: 'short' })).toThrow(/PROXY_SECRET/);
     expect(() => loadConfig({ ...base, APP_ORIGIN: 'leaktrace.app/path' })).toThrow(/APP_ORIGIN/);
     expect(() => loadConfig({ ...base, LEAK_CHECKS_PER_HOUR: '0' })).toThrow(
       /LEAK_CHECKS_PER_HOUR/,

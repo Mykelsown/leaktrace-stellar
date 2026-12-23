@@ -29,6 +29,8 @@ export interface Config {
   publicChecksPerDatasetPerDay: number;
   /** Header holding the client's IP behind a trusted proxy (on Vercel: x-real-ip). */
   clientIpHeader?: string;
+  /** Shared with apps/forwarder: proves that a request's visitor address came from it. */
+  proxySecret?: string;
 }
 
 export class ConfigError extends Error {
@@ -90,6 +92,9 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   const leakChecksPerHour = positive('LEAK_CHECKS_PER_HOUR', 20);
   const publicChecksPerDatasetPerDay = positive('PUBLIC_CHECKS_PER_DATASET_PER_DAY', 10);
   const clientIpHeader = env.CLIENT_IP_HEADER?.trim().toLowerCase() || undefined;
+  const proxySecret = env.PROXY_SECRET?.trim() || undefined;
+  if (proxySecret && proxySecret.length < 32)
+    throw new ConfigError('PROXY_SECRET must be at least 32 characters');
 
   const port = Number(env.PORT?.trim() || 8787);
   const maxUploadBytes = Number(env.MAX_UPLOAD_BYTES?.trim() || 5 * 1024 * 1024);
@@ -125,5 +130,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     leakChecksPerHour,
     publicChecksPerDatasetPerDay,
     ...(clientIpHeader ? { clientIpHeader } : {}),
+    ...(proxySecret ? { proxySecret } : {}),
   };
 }
