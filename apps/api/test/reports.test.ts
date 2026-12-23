@@ -91,7 +91,7 @@ describe('the public schema of a reported license', () => {
     const { t } = await setup();
     t.chain.licenseReports.set(10, 4);
     expect(await errorCode(await schema(t, 11))).toBe('no_report');
-    expect((await schema(t, 99)).status).toBe(404);
+    expect(await errorCode(await schema(t, 99))).toBe('unknown_license');
     expect((await schema(t, 'x')).status).toBe(400);
   });
 });

@@ -170,10 +170,19 @@ export class ReportService {
    * dates are read. Public once the report is on the ledger, and never any value.
    */
   async publicSchema(licenseId: number): Promise<ReportSchema> {
-    const missing = () =>
-      notFound('no_report', `License ${licenseId} has no report, so nothing is published for it.`);
     const record = await this.repo.getLicense(licenseId);
-    if (!record || (await this.chain.reportForLicense(licenseId)) === undefined) throw missing();
+    if (!record) {
+      throw notFound(
+        'unknown_license',
+        'This service does not hold the dataset behind this report, so it cannot say how its columns were laid out.',
+      );
+    }
+    if ((await this.chain.reportForLicense(licenseId)) === undefined) {
+      throw notFound(
+        'no_report',
+        `License ${licenseId} has no report, so nothing is published for it.`,
+      );
+    }
     const dataset = await this.repo.getDataset(record.datasetId);
     if (!dataset) throw new Error(`dataset ${record.datasetId} is missing`);
     const columns = schemaOf(dataset.profile).map((column, i): PublicColumn => {
