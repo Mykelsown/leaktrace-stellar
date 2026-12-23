@@ -26,19 +26,20 @@ leaves the function, so Neon only ever holds ciphertext.
    Production (and Preview if you use preview deployments). Generate each secret on your own
    machine and paste it straight into Vercel; never commit it or share it.
 
-| Variable           | Value                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------- |
-| `CONTRACT_ID`      | The LeakTrace contract the site should use (see `deployments/`).                                     |
-| `SESSION_SECRET`   | Secret. `openssl rand -hex 32`                                                                       |
-| `DATA_KEY`         | Secret. `openssl rand -hex 32`. Losing it makes stored data unreadable; changing it does too.        |
-| `STORAGE`          | `neon`                                                                                               |
-| `DATABASE_URL`     | Secret. Set by the Neon integration in step 3.                                                       |
-| `APP_ORIGIN`       | The site's address, for example `https://leaktrace.vercel.app`. Shown in the wallet sign-in message. |
-| `CORS_ORIGINS`     | The same address.                                                                                    |
-| `CLIENT_IP_HEADER` | `x-real-ip` (Vercel sets it from the connection; clients cannot forge it).                           |
-| `MAX_UPLOAD_BYTES` | `4194304` (4 MB). Vercel Functions accept request bodies up to 4.5 MB.                               |
-| `VITE_CONTRACT_ID` | Same as `CONTRACT_ID`. Read when the web app is built, so redeploy after changing it.                |
-| `PROXY_SECRET`     | Optional secret, only with the Cloudflare forwarder. See [deploy-forwarder.md](deploy-forwarder.md). |
+| Variable                            | Value                                                                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `CONTRACT_ID`                       | The LeakTrace contract the site should use (see `deployments/`).                                                                 |
+| `SESSION_SECRET`                    | Secret. `openssl rand -hex 32`                                                                                                   |
+| `DATA_KEY`                          | Secret. `openssl rand -hex 32`. Losing it makes stored data unreadable; changing it does too.                                    |
+| `STORAGE`                           | `neon`                                                                                                                           |
+| `DATABASE_URL`                      | Secret. Set by the Neon integration in step 3.                                                                                   |
+| `APP_ORIGIN`                        | The site's address, for example `https://leaktrace.vercel.app`. Shown in the wallet sign-in message.                             |
+| `CORS_ORIGINS`                      | The same address.                                                                                                                |
+| `CLIENT_IP_HEADER`                  | `x-real-ip` (Vercel sets it from the connection; clients cannot forge it).                                                       |
+| `MAX_UPLOAD_BYTES`                  | `4194304` (4 MB). Vercel Functions accept request bodies up to 4.5 MB.                                                           |
+| `VITE_CONTRACT_ID`                  | Same as `CONTRACT_ID`. Read when the web app is built, so redeploy after changing it.                                            |
+| `PUBLIC_CHECKS_PER_DATASET_PER_DAY` | Optional, default 10. Public leak checks of one dataset per day before its results pause. A demo with invented data can use 200. |
+| `PROXY_SECRET`                      | Optional secret, only with the Cloudflare forwarder. See [deploy-forwarder.md](deploy-forwarder.md).                             |
 
 The other settings in `apps/api/.env.example` have working defaults (`NETWORK=testnet`,
 the public testnet RPC, the leak check limits).
@@ -50,6 +51,19 @@ Push to the branch the project deploys from, or run `vercel deploy` (preview) an
 
 Until the variables are set, the API answers every request with
 `503 not_configured` and logs which setting is missing; the web app still loads.
+
+## Changing to a new contract
+
+Stored records are filed under their number on the ledger (dataset 1, license 1), and every
+new contract starts again at 1. A new contract therefore needs an **empty database**: with
+the old one, registering fails or mixes with the old contract's records.
+
+1. Create a new, empty Neon database or project. Leave the old one as it is: it still
+   belongs to the old contract. Do not use a Neon branch that copies the old data.
+2. In Vercel, change `DATABASE_URL`, `CONTRACT_ID` and `VITE_CONTRACT_ID` together.
+   Paste `DATABASE_URL` straight from Neon; never share it or commit it.
+3. Redeploy once, so all three take effect at the same time.
+4. Check that `/api/health` shows the new contract before anyone registers a dataset.
 
 ## Checking a deployment
 
@@ -66,5 +80,5 @@ Until the variables are set, the API answers every request with
 - Uploads: 4 MB per file (`MAX_UPLOAD_BYTES`), below Vercel's 4.5 MB request limit.
 - Function time: up to 300 seconds per request on the Hobby plan; every API call is far
   shorter.
-- Testnet is reset from time to time. After a reset, deploy the contract again, update
-  `CONTRACT_ID` and `VITE_CONTRACT_ID`, and redeploy the site.
+- Testnet is reset from time to time. After a reset, deploy the contract again and
+  follow [Changing to a new contract](#changing-to-a-new-contract), empty database included.
