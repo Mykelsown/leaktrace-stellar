@@ -130,6 +130,8 @@ describe('Report page', () => {
       cleanup();
       await verify(canaries.map(([name]) => [name!]));
       expect(screen.getByText(/fewer columns than the original/)).toBeTruthy();
+      expect(screen.getByText('This is not the exact file the report names.')).toBeTruthy();
+      expect(screen.queryByText(/can still be checked/)).toBeNull();
     });
   });
 });

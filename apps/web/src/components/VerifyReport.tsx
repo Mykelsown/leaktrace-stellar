@@ -92,7 +92,9 @@ function Outcome({ report, checked }: { report: Report; checked: Checked }) {
       ? 'This is the exact file the report names.'
       : report.sightings.some((s) => bytesHex(s.evidence_hash) === hash)
         ? 'This is the exact file of one of the later sightings.'
-        : 'This is not the exact file the report names, but its rows can still be checked.';
+        : checked.missingColumns
+          ? 'This is not the exact file the report names.'
+          : 'This is not the exact file the report names, but its rows can still be checked.';
   return (
     <Notice tone={found.length === 0 ? 'warn' : missing.length === 0 ? 'good' : 'info'}>
       <p>
