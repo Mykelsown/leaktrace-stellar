@@ -65,9 +65,10 @@ afterEach(cleanup);
 describe('Report page', () => {
   it('shows the report, the license, the dataset and that there is no response', async () => {
     render(<ReportPage reportId={4} />);
-    expect(await screen.findByText('Leak report #4')).toBeTruthy();
-    expect(await screen.findByText('Courier Co')).toBeTruthy();
-    expect(await screen.findByText('Customers')).toBeTruthy();
+    const heading = await screen.findByRole('heading', { name: /^Leak report: Customers/ });
+    expect(heading.textContent).toBe('Leak report: Customers report #4');
+    expect(screen.getByText('Courier Co')).toBeTruthy();
+    expect(screen.getByText('license #9')).toBeTruthy();
     expect(await screen.findByText(/No response yet/)).toBeTruthy();
     expect(screen.getByText(/License status: Revoked/)).toBeTruthy();
   });
@@ -76,7 +77,7 @@ describe('Report page', () => {
     vi.mocked(reads.license).mockImplementation(never);
     vi.mocked(reads.response).mockImplementation(never);
     render(<ReportPage reportId={4} />);
-    expect(await screen.findByText('Leak report #4')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: /^Leak report/ })).toBeTruthy();
     expect(screen.getByText('3 of 5')).toBeTruthy();
     expect(screen.queryByText(/No response yet/)).toBeNull();
   });
@@ -85,7 +86,7 @@ describe('Report page', () => {
     vi.mocked(reads.response).mockRejectedValue(new TypeError('Failed to fetch'));
     render(<ReportPage reportId={4} />);
     expect(await screen.findByText(/Could not reach the Stellar network/)).toBeTruthy();
-    expect(screen.getByText('Leak report #4')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /^Leak report/ })).toBeTruthy();
   });
 
   it('says when the report is not on the ledger', async () => {

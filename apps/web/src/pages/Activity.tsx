@@ -1,16 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link, Notice, Spinner, TxLink } from '../components/ui';
 import { explorerLink } from '../config';
-import { describeChainError } from '../lib/chain';
-import { recentActivity, type ActivityItem } from '../lib/events';
+import { describeChainError, reads } from '../lib/chain';
+import {
+  describeEvent,
+  namesFor,
+  recentActivity,
+  type ActivityItem,
+  type Names,
+} from '../lib/events';
 
 export function Activity() {
   const [items, setItems] = useState<ActivityItem[]>();
+  const [names, setNames] = useState<Names>();
   const [error, setError] = useState<string>();
 
   useEffect(() => {
     recentActivity()
-      .then((r) => setItems(r.items))
+      .then(async (r) => {
+        // The events first; the names behind their numbers fill in as they arrive.
+        setItems(r.items);
+        setNames(await namesFor(r.items, reads));
+      })
       .catch((e: unknown) => setError(describeChainError(e)));
   }, []);
 
@@ -43,15 +54,26 @@ export function Activity() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td className="faint">{item.at.replace('T', ' ').replace('Z', '')}</td>
-                    <td>{item.link ? <Link to={item.link}>{item.text}</Link> : item.text}</td>
-                    <td>
-                      <TxLink hash={item.txHash} />
-                    </td>
-                  </tr>
-                ))}
+                {items.map((item) => {
+                  const { text, link, ref } = describeEvent(item.kind, item.fields, names);
+                  return (
+                    <tr key={item.id}>
+                      <td className="faint">{item.at.replace('T', ' ').replace('Z', '')}</td>
+                      <td>
+                        {link ? <Link to={link}>{text}</Link> : text}
+                        {ref && (
+                          <>
+                            {' '}
+                            <span className="faint">{ref}</span>
+                          </>
+                        )}
+                      </td>
+                      <td>
+                        <TxLink hash={item.txHash} />
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

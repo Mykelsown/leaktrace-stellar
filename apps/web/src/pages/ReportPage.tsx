@@ -1,7 +1,7 @@
-import { Address, Hash, Notice, Spinner } from '../components/ui';
+import { Address, Hash, Notice, Num, Spinner } from '../components/ui';
 import { VerifyReport } from '../components/VerifyReport';
 import { explorerLink } from '../config';
-import { bytesHex, reads } from '../lib/chain';
+import { bytesHex, reads, type Dataset, type License } from '../lib/chain';
 import { formatTime, percent, plural } from '../lib/format';
 import { useLoad } from '../lib/use-load';
 
@@ -12,6 +12,16 @@ import { useLoad } from '../lib/use-load';
 export function ReportPage({ reportId }: { reportId: number }) {
   const key = String(reportId);
   const { data: report, error } = useLoad(async () => (await reads.report(reportId)) ?? null, key);
+  const licenseId = report?.license_id;
+  const license = useLoad(
+    async () => (licenseId === undefined ? undefined : ((await reads.license(licenseId)) ?? null)),
+    String(licenseId),
+  );
+  const datasetId = license.data?.dataset_id;
+  const dataset = useLoad(
+    async () => (datasetId === undefined ? undefined : ((await reads.dataset(datasetId)) ?? null)),
+    String(datasetId),
+  );
   const response = useLoad(async () => (await reads.response(reportId)) ?? null, key);
 
   if (error) return <Notice tone="bad">{error}</Notice>;
@@ -22,7 +32,10 @@ export function ReportPage({ reportId }: { reportId: number }) {
   return (
     <div className="stack">
       <div className="page-head">
-        <h1>Leak report #{report.id}</h1>
+        <h1>
+          Leak report{dataset.data ? `: ${dataset.data.name}` : ''}{' '}
+          <Num of="report" id={report.id} />
+        </h1>
         <p>
           Filed {formatTime(report.filed_at)} by the data owner. This record is permanent and
           public. The contract accepted it only because the partner had signed for this copy and the
@@ -52,7 +65,15 @@ export function ReportPage({ reportId }: { reportId: number }) {
         </div>
         <div className="card">
           <h2>Whose copy</h2>
-          <Accused licenseId={report.license_id} />
+          {license.error ? (
+            <Notice tone="bad">{license.error}</Notice>
+          ) : license.data === undefined ? (
+            <Spinner />
+          ) : license.data === null ? (
+            <Num of="license" id={report.license_id} />
+          ) : (
+            <Accused license={license.data} dataset={dataset.data ?? undefined} />
+          )}
         </div>
       </div>
 
@@ -127,20 +148,16 @@ export function ReportPage({ reportId }: { reportId: number }) {
   );
 }
 
-/** The license the report names, and the dataset it is on. */
-function Accused({ licenseId }: { licenseId: number }) {
-  const { data: license, error } = useLoad(
-    async () => (await reads.license(licenseId)) ?? null,
-    String(licenseId),
-  );
-  if (error) return <Notice tone="bad">{error}</Notice>;
-  if (license === undefined) return <Spinner />;
-  if (license === null) return <p className="muted">License #{licenseId}</p>;
+/** The partner the report names, and the dataset their copy is of. */
+function Accused({ license, dataset }: { license: License; dataset: Dataset | undefined }) {
   return (
     <>
       <p>
-        <strong>{license.label}</strong>, license #{license.id} on dataset{' '}
-        <DatasetName datasetId={license.dataset_id} />.
+        <strong>{license.label}</strong>'s copy of{' '}
+        {dataset ? <strong>{dataset.name}</strong> : 'the dataset'}.
+      </p>
+      <p>
+        <Num of="license" id={license.id} /> · <Num of="dataset" id={license.dataset_id} />
       </p>
       <p className="faint">
         Partner wallet <Address value={license.partner} />. Licensed {formatTime(license.issued_at)}
@@ -150,19 +167,5 @@ function Accused({ licenseId }: { licenseId: number }) {
         . License status: {license.status.tag}.
       </p>
     </>
-  );
-}
-
-function DatasetName({ datasetId }: { datasetId: number }) {
-  const { data: dataset } = useLoad(
-    async () => (await reads.dataset(datasetId)) ?? null,
-    String(datasetId),
-  );
-  return dataset ? (
-    <>
-      <strong>{dataset.name}</strong> (#{datasetId})
-    </>
-  ) : (
-    <>#{datasetId}</>
   );
 }

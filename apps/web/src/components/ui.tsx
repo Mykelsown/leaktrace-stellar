@@ -31,6 +31,15 @@ export function Link({
   );
 }
 
+/** A record's number on the ledger, small beside its name. */
+export function Num({ of, id }: { of: 'dataset' | 'license' | 'report'; id: number }) {
+  return (
+    <span className="num">
+      {of} #{id}
+    </span>
+  );
+}
+
 export function Spinner({ label = 'Loading' }: { label?: string }) {
   return (
     <span role="status">

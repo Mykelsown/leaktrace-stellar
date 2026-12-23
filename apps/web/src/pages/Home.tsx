@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, Spinner } from '../components/ui';
+import { Link, Num, Spinner } from '../components/ui';
 import { explorerLink } from '../config';
-import { reads, type Counts, type License, type Report } from '../lib/chain';
+import { reads, type Counts, type Dataset, type License, type Report } from '../lib/chain';
 import { formatTime, percent } from '../lib/format';
 
 const STATS = [
@@ -53,6 +53,7 @@ const STEPS = [
 interface Latest {
   report: Report;
   license?: License;
+  dataset?: Dataset;
 }
 
 export function Home() {
@@ -68,7 +69,8 @@ export function Home() {
         const report = await reads.report(c.reports);
         if (!report) return setLatest(null);
         const license = await reads.license(report.license_id);
-        setLatest(license ? { report, license } : { report });
+        const dataset = license && (await reads.dataset(license.dataset_id));
+        setLatest({ report, ...(license ? { license } : {}), ...(dataset ? { dataset } : {}) });
       })
       .catch(() => {
         // Keep the counts if only the latest report could not be read.
@@ -124,8 +126,11 @@ export function Home() {
           <div className="card">
             <div className="faint">Latest verified report</div>
             <h3>
-              <Link to={`/reports/${latest.report.id}`}>Report #{latest.report.id}</Link>
-              {latest.license && <> against {latest.license.label}</>}
+              <Link to={`/reports/${latest.report.id}`}>
+                {latest.dataset ? latest.dataset.name : 'Leak report'}
+              </Link>
+              {latest.license && <> traced to {latest.license.label}</>}{' '}
+              <Num of="report" id={latest.report.id} />
             </h3>
             <p className="muted">
               {latest.report.matched_indices.length} of {latest.report.total} canaries found,

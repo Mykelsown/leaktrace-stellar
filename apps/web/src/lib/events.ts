@@ -11,10 +11,7 @@ import { shortAddress } from './format';
 export interface ActivityItem {
   id: string;
   kind: string;
-  /** One line a person can read. */
-  text: string;
-  /** In-app link, for reports. */
-  link?: string;
+  fields: Fields;
   txHash: string;
   at: string;
 }
@@ -35,38 +32,142 @@ const TOPICS: Record<string, string[]> = {
   license_revoked: ['license_id'],
 };
 
-export function describeEvent(kind: string, f: Fields): { text: string; link?: string } {
+/** Names behind the numbers in events, read from the ledger. */
+export interface Names {
+  datasets: Map<number, string>;
+  licenses: Map<number, { label: string; datasetId: number }>;
+  /** Report id to the license it is against. */
+  reports: Map<number, number>;
+}
+
+export const noNames = (): Names => ({
+  datasets: new Map(),
+  licenses: new Map(),
+  reports: new Map(),
+});
+
+export interface Description {
+  /** One line a person can read. Uses numbers only where a name is not known yet. */
+  text: string;
+  /** In-app link, for reports. */
+  link?: string;
+  /** The record's number on the ledger, shown small beside the text. */
+  ref?: string;
+}
+
+export function describeEvent(kind: string, f: Fields, names = noNames()): Description {
+  const dataset = (id: number | undefined) =>
+    id === undefined ? 'a dataset' : (names.datasets.get(id) ?? `Dataset #${id}`);
+  const reportId = num(f.report_id);
+  const licenseId = f.license_id === undefined ? names.reports.get(reportId) : num(f.license_id);
+  const license = licenseId === undefined ? undefined : names.licenses.get(licenseId);
+  const partner =
+    license?.label ?? (f.partner === undefined ? undefined : shortAddress(str(f.partner)));
+  const onReport = { link: `/reports/${reportId}`, ref: `report #${reportId}` };
   switch (kind) {
-    case 'dataset_registered':
-      return { text: `Dataset #${num(f.dataset_id)} registered by ${shortAddress(str(f.owner))}` };
+    case 'dataset_registered': {
+      const id = num(f.dataset_id);
+      return {
+        text: `${dataset(id)} registered by ${shortAddress(str(f.owner))}`,
+        ref: `dataset #${id}`,
+      };
+    }
     case 'license_issued':
       return {
-        text: `License #${num(f.license_id)} issued on dataset #${num(f.dataset_id)} to ${shortAddress(str(f.partner))}`,
+        text: `${dataset(num(f.dataset_id))} licensed to ${partner}`,
+        ref: `license #${licenseId}`,
       };
     case 'copy_claimed':
       return {
-        text: `License #${num(f.license_id)}: partner ${shortAddress(str(f.partner))} signed for their copy`,
+        text: license
+          ? `${partner} signed for its copy of ${dataset(license.datasetId)}`
+          : `${partner} signed for its copy`,
+        ref: `license #${licenseId}`,
       };
     case 'report_filed':
       return {
-        text: `Leak report #${num(f.report_id)} filed against license #${num(f.license_id)}`,
-        link: `/reports/${num(f.report_id)}`,
+        text: license
+          ? `Leak of ${dataset(license.datasetId)} reported, traced to ${partner}`
+          : 'Leak reported',
+        ...onReport,
       };
     case 'sighting_added':
       return {
-        text: `New sighting added to report #${num(f.report_id)} (license #${num(f.license_id)})`,
-        link: `/reports/${num(f.report_id)}`,
+        text: license
+          ? `Another copy of the ${dataset(license.datasetId)} leak found`
+          : 'Another copy of a reported leak found',
+        ...onReport,
       };
     case 'response_posted':
       return {
-        text: `Partner ${shortAddress(str(f.partner))} responded to report #${num(f.report_id)}`,
-        link: `/reports/${num(f.report_id)}`,
+        text: license
+          ? `${partner} responded to the report on ${dataset(license.datasetId)}`
+          : `${partner} responded to a leak report`,
+        ...onReport,
       };
     case 'license_revoked':
-      return { text: `License #${num(f.license_id)} revoked` };
+      return {
+        text: license
+          ? `${partner}'s license for ${dataset(license.datasetId)} revoked`
+          : 'License revoked',
+        ref: `license #${licenseId}`,
+      };
     default:
       return { text: `Contract event: ${kind}` };
   }
+}
+
+/** What `namesFor` reads; `reads` in chain.ts provides it. */
+export interface NameReads {
+  dataset(id: number): Promise<{ name: string } | undefined>;
+  license(id: number): Promise<{ label: string; dataset_id: number } | undefined>;
+  report(id: number): Promise<{ license_id: number } | undefined>;
+}
+
+/**
+ * Looks up the names behind a list of events, each record once. A record that cannot be
+ * read is left out, and its events keep their number.
+ */
+export async function namesFor(
+  items: readonly Pick<ActivityItem, 'fields'>[],
+  reads: NameReads,
+): Promise<Names> {
+  const names = noNames();
+  const ids = (field: string) =>
+    items.flatMap(({ fields }) => (fields[field] === undefined ? [] : [num(fields[field])]));
+  const each = (list: Iterable<number>, look: (id: number) => Promise<void>) =>
+    Promise.allSettled([...new Set(list)].map(look));
+
+  for (const { fields } of items) {
+    if (fields.report_id !== undefined && fields.license_id !== undefined)
+      names.reports.set(num(fields.report_id), num(fields.license_id));
+  }
+  const lookUpDatasets = (list: number[]) =>
+    each(
+      list.filter((id) => !names.datasets.has(id)),
+      async (id) => {
+        const dataset = await reads.dataset(id);
+        if (dataset) names.datasets.set(id, dataset.name);
+      },
+    );
+  const lookUpLicenses = async () => {
+    // A response names only its report, whose own event may be too old to be listed.
+    await each(
+      ids('report_id').filter((id) => !names.reports.has(id)),
+      async (id) => {
+        const report = await reads.report(id);
+        if (report) names.reports.set(id, report.license_id);
+      },
+    );
+    await each([...ids('license_id'), ...names.reports.values()], async (id) => {
+      const license = await reads.license(id);
+      if (license) names.licenses.set(id, { label: license.label, datasetId: license.dataset_id });
+    });
+  };
+  await Promise.all([lookUpDatasets(ids('dataset_id')), lookUpLicenses()]);
+  // Datasets registered too long ago to have an event in the list.
+  await lookUpDatasets([...names.licenses.values()].map((l) => l.datasetId));
+  return names;
 }
 
 /** Decodes one event's topics and data into named fields. */
@@ -128,15 +229,7 @@ export async function recentActivity(
     .slice(0, limit)
     .map((event): ActivityItem => {
       const { kind, fields } = decodeEvent(event.topic, event.value);
-      const { text, link } = describeEvent(kind, fields);
-      return {
-        id: event.id,
-        kind,
-        text,
-        ...(link ? { link } : {}),
-        txHash: event.txHash,
-        at: event.ledgerClosedAt,
-      };
+      return { id: event.id, kind, fields, txHash: event.txHash, at: event.ledgerClosedAt };
     });
   return { items, oldestLedger };
 }

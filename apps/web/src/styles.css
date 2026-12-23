@@ -207,6 +207,13 @@ footer .inner {
   color: var(--ink-soft);
 }
 
+.num {
+  color: var(--ink-faint);
+  font-size: 0.85rem;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
 .faint {
   color: var(--ink-faint);
   font-size: 0.85rem;

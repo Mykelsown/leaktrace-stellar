@@ -7,6 +7,7 @@ import {
   Hash,
   Link,
   Notice,
+  Num,
   Spinner,
   StatusBadge,
   TxLink,
@@ -54,16 +55,16 @@ function DatasetView({ session, datasetId }: { session: Session; datasetId: numb
 
   if (error) return <Notice tone="bad">{error}</Notice>;
   if (dataset === undefined) return <Spinner />;
-  if (dataset === null)
-    return <Notice tone="bad">Dataset #{datasetId} is not one of yours.</Notice>;
+  if (dataset === null) return <Notice tone="bad">That dataset is not one of yours.</Notice>;
 
   return (
     <div className="stack">
       <div className="page-head">
-        <h1>{dataset.name}</h1>
+        <h1>
+          {dataset.name} <Num of="dataset" id={datasetId} />
+        </h1>
         <p className="muted">
-          Dataset #{datasetId}, {plural(dataset.rowCount, 'row')}, file hash{' '}
-          <Hash value={dataset.fileHash} />. Columns:{' '}
+          {plural(dataset.rowCount, 'row')}, file hash <Hash value={dataset.fileHash} />. Columns:{' '}
           {dataset.columns.map((c) => `${c.header} (${c.kind})`).join(', ')}.
         </p>
       </div>
@@ -124,7 +125,7 @@ function IssueLicense({
   const [label, setLabel] = useState('');
   const [step, setStep] = useState<'idle' | 'prepare' | 'sign'>('idle');
   const [error, setError] = useState<string>();
-  const [done, setDone] = useState<{ licenseId: number; hash?: string }>();
+  const [done, setDone] = useState<{ label: string; licenseId: number; hash?: string }>();
 
   const labelBytes = byteLength(label.trim());
   const partnerOk = /^G[A-Z2-7]{55}$/.test(partner.trim());
@@ -144,7 +145,7 @@ function IssueLicense({
     }
     setStep('sign');
     try {
-      setDone(await issueOnChain(session, signer, draft));
+      setDone({ label: draft.label, ...(await issueOnChain(session, signer, draft)) });
       setPartner('');
       setLabel('');
     } catch (e) {
@@ -187,7 +188,7 @@ function IssueLicense({
             type="text"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            placeholder="Courier Co"
+            placeholder="Collections Agency"
           />
           <div className="hint">
             Public on the ledger. {labelBytes}/{MAX_LABEL_BYTES} bytes.
@@ -207,7 +208,7 @@ function IssueLicense({
       {error && <Notice tone="bad">{error}</Notice>}
       {done && (
         <Notice tone="good">
-          License #{done.licenseId} issued.{' '}
+          Licensed to <strong>{done.label}</strong>. <Num of="license" id={done.licenseId} />{' '}
           {done.hash && (
             <>
               Transaction <TxLink hash={done.hash} />.{' '}
@@ -296,8 +297,7 @@ function LicenseRow({
       <div className="row spread">
         <div>
           <h3>
-            {license.label}{' '}
-            {licenseId !== undefined && <span className="faint">License #{licenseId}</span>}
+            {license.label} {licenseId !== undefined && <Num of="license" id={licenseId} />}
           </h3>
           <div className="faint">
             Partner <Address value={license.partner} /> ·{' '}
@@ -317,7 +317,7 @@ function LicenseRow({
           )}
           {reportId && (
             <Link to={`/reports/${reportId}`} className="badge bad">
-              Report #{reportId}
+              Leak reported
             </Link>
           )}
         </div>
@@ -373,8 +373,8 @@ function LicenseRow({
       {panel === 'revoke' && licenseId !== undefined && license.status === 'Active' && (
         <Notice tone="warn">
           <p>
-            Revoke license #{licenseId} for {license.label}? The partner can no longer download the
-            copy. This cannot be undone. A report can still be filed against it.
+            Revoke {license.label}'s license? The partner can no longer download the copy. This
+            cannot be undone. A report can still be filed against it.
           </p>
           <div className="row">
             <ActionButton
@@ -383,7 +383,7 @@ function LicenseRow({
               onClick={revoke}
               busyLabel="Waiting for wallet..."
             >
-              Yes, revoke license #{licenseId}
+              Yes, revoke {license.label}'s license
             </ActionButton>
             <button type="button" className="secondary" onClick={() => setPanel('none')}>
               Cancel
@@ -401,6 +401,7 @@ function LicenseRow({
         <ReportLeak
           session={session}
           licenseId={licenseId}
+          label={license.label}
           {...(reportId ? { reportId } : {})}
           onDone={(id) => {
             setReportId(id);
@@ -455,11 +456,14 @@ function Downloads({ session, licenseId }: { session: Session; licenseId: number
 function ReportLeak({
   session,
   licenseId,
+  label,
   reportId,
   onDone,
 }: {
   session: Session;
   licenseId: number;
+  /** The partner's name. */
+  label: string;
   /** The license's report, if it has one: the file then becomes a sighting on it. */
   reportId?: number;
   onDone: (reportId: number) => void;
@@ -541,9 +545,7 @@ function ReportLeak({
   return (
     <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
       <h3>
-        {reportId
-          ? `Add a sighting to report #${reportId}`
-          : `Report a leak against license #${licenseId}`}
+        {reportId ? `Add a sighting to the report on ${label}` : `Report a leak of ${label}'s copy`}
       </h3>
       <p className="muted">
         Upload the leaked file. LeakTrace looks for this license's canaries in it. If they are
@@ -607,14 +609,14 @@ function ReportLeak({
           </p>
           {prep.alreadyRecorded ? (
             <Notice tone="info">
-              This exact file is already on report #{prep.existingReportId}. Nothing to add.{' '}
+              This exact file is already on the report. Nothing to add.{' '}
               <Link to={`/reports/${prep.existingReportId}`}>Open the report</Link>
             </Notice>
           ) : prep.mode === 'sighting' ? (
             <>
               <Notice tone="info">
-                This license already has report #{prep.existingReportId}. A license gets one report,
-                so this file will be added to it as a sighting.
+                {label} already has a report for this copy. A license gets one report, so this file
+                will be added to it as a sighting.
               </Notice>
               <div className="row">
                 <ActionButton
@@ -622,7 +624,7 @@ function ReportLeak({
                   busy={step === 'sign'}
                   busyLabel="Waiting for wallet..."
                 >
-                  Add sighting to report #{prep.existingReportId}
+                  Add sighting to the report
                 </ActionButton>
               </div>
             </>
@@ -642,8 +644,8 @@ function ReportLeak({
       {result && (
         <Notice tone="good">
           {result.kind === 'report'
-            ? `Report #${result.reportId} filed.`
-            : `Sighting added to report #${result.reportId}.`}{' '}
+            ? `Leak report filed against ${label}.`
+            : `Sighting added to the report on ${label}.`}{' '}
           {result.hash && (
             <>
               Transaction <TxLink hash={result.hash} />.{' '}
@@ -701,7 +703,7 @@ function PublicChecks({ session, datasetId }: { session: Session; datasetId: num
                       : c.matches
                           .map(
                             (m) =>
-                              `${m.label} (#${m.licenseId}): ${m.matched}/${m.total}, ${percent(m.confidenceBps)}`,
+                              `${m.label}: ${m.matched}/${m.total}, ${percent(m.confidenceBps)}`,
                           )
                           .join('; ')}
                   </td>

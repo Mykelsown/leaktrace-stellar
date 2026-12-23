@@ -41,7 +41,9 @@ describe('Leak check page', () => {
       url === '/sample.csv' ? new Response(csv) : Response.json(base),
     );
     vi.stubGlobal('fetch', fetch);
-    render(<LeakCheck sample={{ url: '/sample.csv', reportId: 1 }} />);
+    render(
+      <LeakCheck sample={{ url: '/sample.csv', reportId: 1, dataset: 'Loan Applicants 2026' }} />,
+    );
     expect(screen.getByText('Download sample leak').getAttribute('href')).toBe('/sample.csv');
     fireEvent.click(screen.getByRole('button', { name: 'Try the sample leak' }));
     expect(await screen.findByText(/No canaries found/)).toBeTruthy();

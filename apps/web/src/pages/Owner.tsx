@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SignInGate } from '../components/SignInGate';
-import { ActionButton, FileDrop, Hash, Link, Notice, Spinner, TxLink } from '../components/ui';
+import { ActionButton, FileDrop, Hash, Link, Notice, Num, Spinner, TxLink } from '../components/ui';
 import { api, ApiError, type DatasetSummary, type Session } from '../lib/api';
 import { describeChainError, hexBuffer, write } from '../lib/chain';
 import { byteLength, formatTime, plural } from '../lib/format';
@@ -59,7 +59,12 @@ function Datasets({ session }: { session: Session }) {
                   <tr key={d.draftId}>
                     <td>
                       <strong>{d.name}</strong>
-                      {d.datasetId && <div className="faint">Dataset #{d.datasetId}</div>}
+                      {d.datasetId && (
+                        <>
+                          {' '}
+                          <Num of="dataset" id={d.datasetId} />
+                        </>
+                      )}
                     </td>
                     <td>{d.rowCount}</td>
                     <td>
@@ -125,7 +130,7 @@ function RegisterDataset({ session, onDone }: { session: Session; onDone: () => 
   const [file, setFile] = useState<File>();
   const [step, setStep] = useState<'idle' | 'upload' | 'sign'>('idle');
   const [error, setError] = useState<string>();
-  const [done, setDone] = useState<{ datasetId: number; hash?: string }>();
+  const [done, setDone] = useState<{ name: string; datasetId: number; hash?: string }>();
 
   const nameBytes = byteLength(name.trim());
   const valid = file && nameBytes > 0 && nameBytes <= MAX_NAME_BYTES;
@@ -145,7 +150,7 @@ function RegisterDataset({ session, onDone }: { session: Session; onDone: () => 
     }
     setStep('sign');
     try {
-      setDone(await registerOnChain(session, signer, draft));
+      setDone({ name: draft.name, ...(await registerOnChain(session, signer, draft)) });
       setName('');
       setFile(undefined);
     } catch (e) {
@@ -173,7 +178,7 @@ function RegisterDataset({ session, onDone }: { session: Session; onDone: () => 
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="Customers 2026"
+          placeholder="Loan Applicants 2026"
         />
         <div className="hint">
           Public on the ledger. {nameBytes}/{MAX_NAME_BYTES} bytes.
@@ -197,7 +202,7 @@ function RegisterDataset({ session, onDone }: { session: Session; onDone: () => 
       {error && <Notice tone="bad">{error}</Notice>}
       {done && (
         <Notice tone="good">
-          Registered as dataset #{done.datasetId}.{' '}
+          <strong>{done.name}</strong> is registered. <Num of="dataset" id={done.datasetId} />{' '}
           {done.hash && (
             <>
               Transaction <TxLink hash={done.hash} />.{' '}

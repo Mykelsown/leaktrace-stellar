@@ -1,5 +1,14 @@
 import { useState } from 'react';
-import { ActionButton, Address, Confidence, FileDrop, Hash, Link, Notice } from '../components/ui';
+import {
+  ActionButton,
+  Address,
+  Confidence,
+  FileDrop,
+  Hash,
+  Link,
+  Notice,
+  Num,
+} from '../components/ui';
 import { api, ApiError, type PublicLeakCheck } from '../lib/api';
 import { percent, plural } from '../lib/format';
 import { loadSample, sample as seededSample, type Sample } from '../lib/sample';
@@ -74,12 +83,11 @@ export function LeakCheck({ sample = seededSample }: { sample?: Sample | undefin
               Download sample leak
             </a>
             <span className="faint">
-              Synthetic data: a disguised copy of one demo partner's file.
+              Invented data: a disguised copy of one partner's {sample.dataset} file.
               {sample.reportId !== undefined && (
                 <>
                   {' '}
-                  It is on <Link to={`/reports/${sample.reportId}`}>report #{sample.reportId}</Link>
-                  .
+                  <Link to={`/reports/${sample.reportId}`}>See its leak report</Link>.
                 </>
               )}
             </span>
@@ -122,8 +130,8 @@ function CheckResult({ result }: { result: PublicLeakCheck }) {
             <div>
               <h2>Traced to {m.label}</h2>
               <p className="muted">
-                Dataset <strong>{m.datasetName}</strong>, license #{m.licenseId}, partner wallet{' '}
-                <Address value={m.partner} />
+                Their copy of <strong>{m.datasetName}</strong>, partner wallet{' '}
+                <Address value={m.partner} /> <Num of="license" id={m.licenseId} />
               </p>
             </div>
             <div style={{ textAlign: 'right' }}>

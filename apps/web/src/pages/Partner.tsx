@@ -7,6 +7,7 @@ import {
   Hash,
   Link,
   Notice,
+  Num,
   Spinner,
   StatusBadge,
   TxLink,
@@ -136,12 +137,13 @@ function LicenseCard({
     <div className="card stack">
       <div className="row spread">
         <div>
-          <h2>{license.datasetName}</h2>
+          <h2>
+            {license.datasetName} <Num of="license" id={license.licenseId} />
+          </h2>
           <p className="muted">
-            License #{license.licenseId}, labelled <strong>{license.label}</strong>, from owner{' '}
-            <Address value={license.owner} />. Your copy has{' '}
-            {plural(license.canaryCount, 'canary row', 'canary rows')} only you received. Copy hash{' '}
-            <Hash value={license.copyHash} />.
+            Licensed to you as <strong>{license.label}</strong> by <Address value={license.owner} />
+            . Your copy has {plural(license.canaryCount, 'canary row', 'canary rows')} only you
+            received. Copy hash <Hash value={license.copyHash} />.
           </p>
         </div>
         <StatusBadge status={license.status} />
@@ -252,9 +254,9 @@ function ReportAgainst({ session, licenseId }: { session: Session; licenseId: nu
   return (
     <div className="stack" style={{ borderTop: '1px solid var(--line)', paddingTop: '1rem' }}>
       <Notice tone="bad">
-        <strong>Leak report #{report.id}</strong> was filed against this license on{' '}
-        {formatTime(report.filed_at)}: {report.matched_indices.length} of {report.total} canaries
-        found, confidence {percent(report.confidence_bps)}
+        <strong>A leak report</strong> was filed against this copy on {formatTime(report.filed_at)}:{' '}
+        {report.matched_indices.length} of {report.total} canaries found, confidence{' '}
+        {percent(report.confidence_bps)}
         {report.sightings.length > 0 &&
           `, ${plural(report.sightings.length, 'later sighting')}`}.{' '}
         <Link to={`/reports/${report.id}`}>Read the report</Link>
