@@ -12,7 +12,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { api, type Session } from './api';
+import { api, SESSION_REJECTED, type Session } from './api';
 import type { Signer } from './chain';
 
 /** The wallet kit is large, so it loads only when someone uses a wallet. */
@@ -59,6 +59,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (session) sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
     else sessionStorage.removeItem(STORAGE_KEY);
   }, [session]);
+
+  // An expired or revoked token: forget it, so the sign-in card shows again.
+  useEffect(() => {
+    const onRejected = (event: Event) => {
+      const token = (event as CustomEvent<string>).detail;
+      setSession((current) => (current?.token === token ? undefined : current));
+    };
+    window.addEventListener(SESSION_REJECTED, onRejected);
+    return () => window.removeEventListener(SESSION_REJECTED, onRejected);
+  }, []);
 
   const connect = useCallback(async () => {
     setConnecting(true);

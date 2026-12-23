@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError, attachmentName } from '../src/lib/api';
+import { api, ApiError, attachmentName, SESSION_REJECTED } from '../src/lib/api';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -45,5 +46,23 @@ describe('api client', () => {
     await expect(api.leakCheck(new File(['a'], 'a.csv'))).rejects.toMatchObject({
       code: 'network',
     });
+  });
+});
+
+describe('rejected sessions', () => {
+  it('announces a 401 for a token, so the app can sign in again', async () => {
+    vi.stubGlobal('fetch', async () =>
+      Response.json(
+        { error: { code: 'unauthorized', message: 'Sign in with your wallet first.' } },
+        { status: 401 },
+      ),
+    );
+    const seen: string[] = [];
+    const listener = (e: Event) => seen.push((e as CustomEvent<string>).detail);
+    globalThis.addEventListener(SESSION_REJECTED, listener);
+    await api.myDatasets('old-token').catch(() => undefined);
+    await api.leakCheck(new File(['a'], 'a.csv')).catch(() => undefined);
+    globalThis.removeEventListener(SESSION_REJECTED, listener);
+    expect(seen).toEqual(['old-token']);
   });
 });

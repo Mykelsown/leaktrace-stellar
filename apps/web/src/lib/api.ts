@@ -129,6 +129,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when the API rejects a session token, so the app can ask the wallet to sign in again. */
+export const SESSION_REJECTED = 'leaktrace:session-rejected';
+
 interface RequestOptions {
   method?: 'GET' | 'POST';
   token?: string | undefined;
@@ -169,6 +172,9 @@ async function send(path: string, options: RequestOptions = {}): Promise<Respons
       if (data.error?.message) message = data.error.message;
     } catch {
       // keep the generic message
+    }
+    if (res.status === 401 && options.token) {
+      globalThis.dispatchEvent?.(new CustomEvent(SESSION_REJECTED, { detail: options.token }));
     }
     throw new ApiError(res.status, code, message);
   }
