@@ -1,0 +1,21 @@
+{
+  "name": "@leaktrace/demo",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Synthetic demo data: seeds a testnet deployment and runs LeakTrace locally",
+  "scripts": {
+    "seed": "tsx src/seed-cli.ts",
+    "start": "tsx src/run.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@leaktrace/contract-client": "0.1.0",
+    "@leaktrace/core": "0.1.0"
+  },
+  "devDependencies": {
+    "tsx": "4.23.16",
+    "vitest": "5.1.2"
+  }
+}

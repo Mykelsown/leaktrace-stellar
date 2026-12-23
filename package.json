@@ -7,7 +7,8 @@
   },
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "demo"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
@@ -21,7 +22,11 @@
     "vectors": "npm run vectors -w @leaktrace/core",
     "bindings": "stellar contract build && stellar contract bindings typescript --wasm target/wasm32v1-none/release/leaktrace.wasm --output-dir packages/contract-client --overwrite && git checkout -- packages/contract-client/package.json packages/contract-client/tsconfig.json && rm -f packages/contract-client/README.md",
     "deploy": "scripts/deploy.sh",
-    "smoke": "scripts/smoke.sh"
+    "smoke": "scripts/smoke.sh",
+    "predemo": "npm run build:libs",
+    "demo": "npm run start -w @leaktrace/demo",
+    "preseed": "npm run build:libs",
+    "seed": "npm run seed -w @leaktrace/demo --"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

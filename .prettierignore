@@ -6,3 +6,6 @@ package-lock.json
 packages/core/test-vectors
 packages/contract-client/src
 deployments
+
+# Written by npm run seed
+demo/data/
