@@ -17,6 +17,35 @@ No wallet needed:
 
 To go through it as an owner, connect a testnet wallet that can sign messages (Varial, xBull, LOBSTR or Hana), register a CSV of at least 20 rows, and license a copy to a second account.
 
+## On Stellar testnet
+
+Contract: [`CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7`](https://stellar.expert/explorer/testnet/contract/CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7)
+
+Every step of the demo is a real transaction. Open any of them on stellar.expert:
+
+| What happened                                        | Signed by          | Transaction                                                                                                             |
+| ---------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| Deploy the contract                                  | Deployer           | [8adf7b67](https://stellar.expert/explorer/testnet/tx/8adf7b67da8b4290b3c920f58581b55fa99ff9ddf9d62a93782c1628d0dd4b79) |
+| Register Loan Applicants 2026                        | Data owner         | [c228d9e9](https://stellar.expert/explorer/testnet/tx/c228d9e9c72da7ca404caeeb1de11764df7dc4053f1f3d56d0b55a2bbc029f54) |
+| License Loan Applicants 2026 to Credit Bureau        | Data owner         | [a853e603](https://stellar.expert/explorer/testnet/tx/a853e6032ad39a080d18e6503b434fe508743da747bc72f626f90e93b131d8da) |
+| License Loan Applicants 2026 to Collections Agency   | Data owner         | [3d31516c](https://stellar.expert/explorer/testnet/tx/3d31516c2c27e3de8af1603ffe34afdf37823bf981b904caf22897c2b499fb11) |
+| License Loan Applicants 2026 to Fraud Screening AI   | Data owner         | [433b4231](https://stellar.expert/explorer/testnet/tx/433b4231711f86918fab740663e2ea88e1f124d83a4ee510bda9bc7ff94b9257) |
+| Credit Bureau claims its copy                        | Credit Bureau      | [bb5e0a8a](https://stellar.expert/explorer/testnet/tx/bb5e0a8a73fbd2d1e0e6a14a75319a6b3080f67e3a6ed86976fa9b1898aa02bf) |
+| Collections Agency claims its copy                   | Collections Agency | [00269272](https://stellar.expert/explorer/testnet/tx/002692724d93bbd99b420ec5ea47dabb8bacea7113d70915f049c5839969a77c) |
+| Fraud Screening AI claims its copy                   | Fraud Screening AI | [ca81d854](https://stellar.expert/explorer/testnet/tx/ca81d854f3d485dc52903ecda77c85e74307300687c942f680fbe244ddc0fec4) |
+| Register Insurance Claims 2026                       | Data owner         | [f2e4d1ed](https://stellar.expert/explorer/testnet/tx/f2e4d1ed024f19f4da7c5e2e3d1cde09dc1394e5d62206d51594dfd20176721c) |
+| License Insurance Claims 2026 to Claims Assessor     | Data owner         | [ea5bae0c](https://stellar.expert/explorer/testnet/tx/ea5bae0c6dee2d1e9347d7340bdd07e3b4ae3a2195511bbb20358508986fa134) |
+| Claims Assessor claims its copy                      | Claims Assessor    | [276c991d](https://stellar.expert/explorer/testnet/tx/276c991d9c31a2fbb59a536626403319f5b0d5f3ed385464d4ba76cbc028c69a) |
+| Register Online Store Orders 2026                    | Data owner         | [4872c361](https://stellar.expert/explorer/testnet/tx/4872c361aa09fe947c17e24962f270cce842f1739982bf8488e082230c9f1fbb) |
+| License Online Store Orders 2026 to Delivery Company | Data owner         | [0ebb0d80](https://stellar.expert/explorer/testnet/tx/0ebb0d806af7987da84d77722cadff860027413e47aa76a3a226abb2c97e677e) |
+| Delivery Company claims its copy                     | Delivery Company   | [2f080075](https://stellar.expert/explorer/testnet/tx/2f080075c7f2207d93430cd4db6d94f721780fc2ca94520949cb5fd79ed29b87) |
+| Report the leak from Collections Agency              | Data owner         | [e907ba55](https://stellar.expert/explorer/testnet/tx/e907ba5555ca1d513d7f92abe92a46463877b397700a5dd957ca362f02f7a3b8) |
+| Add a second sighting                                | Data owner         | [57bf049d](https://stellar.expert/explorer/testnet/tx/57bf049dc9c94a255f0317e18a752ef040fe6215865a079c843c7d851a9779df) |
+| Collections Agency responds                          | Collections Agency | [e12befe9](https://stellar.expert/explorer/testnet/tx/e12befe92f19d23920aa42470f4d15d2cfbf316da529e02e33716826a9c2b90b) |
+| Revoke Collections Agency's license                  | Data owner         | [cf5d0112](https://stellar.expert/explorer/testnet/tx/cf5d01125cbf16d0e87cccf768d4ff2172a2a6f4c885392b93f075ebb728c1ec) |
+
+The deployed code's hash is `95f0218edc099f7e0f00f1156654c5bbfad2ebcfea3c98d4ddd6f789b47d3ad6`. The full record is in [`deployments/testnet-judging.json`](deployments/testnet-judging.json).
+
 ## How it works
 
 1. **Register.** The owner uploads a master CSV. Its hash, row count and name go on the ledger. The data does not.
