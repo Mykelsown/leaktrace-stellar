@@ -18,7 +18,8 @@ const query: Query = async (text, params) => {
 beforeAll(async () => {
   db = new PGlite();
   await db.waitReady;
-});
+  // Starting Postgres takes well over the default ten seconds on a busy machine.
+}, 60_000);
 afterAll(async () => {
   await db.close();
 });
