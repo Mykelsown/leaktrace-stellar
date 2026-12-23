@@ -65,7 +65,10 @@ export class CopyService {
   }
 
   private async view(record: LicenseRecord, onChain: ChainLicense): Promise<PartnerLicense> {
-    const dataset = await this.repo.getDataset(record.datasetId);
+    const [dataset, downloads] = await Promise.all([
+      this.repo.getDataset(record.datasetId),
+      this.repo.listDownloads(onChain.id),
+    ]);
     const view: PartnerLicense = {
       licenseId: onChain.id,
       datasetId: record.datasetId,
@@ -78,7 +81,6 @@ export class CopyService {
       downloads: 0,
     };
     if (onChain.claimedAt !== undefined) view.claimedAt = onChain.claimedAt;
-    const downloads = await this.repo.listDownloads(onChain.id);
     view.downloads = downloads.length;
     if (downloads[0]) view.lastDownloadedAt = downloads[0].at;
     return view;

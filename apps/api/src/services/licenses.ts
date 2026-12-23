@@ -215,18 +215,24 @@ export class LicenseService {
 
   /** The owner's view of a dataset's licenses, with live status from the ledger. */
   async listForDataset(owner: string, datasetId: number): Promise<LicenseStatusView[]> {
-    await this.ownedDataset(owner, datasetId);
-    const drafts = await this.repo.listLicenseDrafts(datasetId);
+    // Read together to save a round trip; a caller who is not the owner still gets nothing.
+    const [, drafts] = await Promise.all([
+      this.ownedDataset(owner, datasetId),
+      this.repo.listLicenseDrafts(datasetId),
+    ]);
     const views = await Promise.all(
       drafts.map(async (record): Promise<LicenseStatusView> => {
         const view: LicenseStatusView = summarizeLicense(record);
         if (record.chainId === undefined) return view;
-        const onChain = await this.chain.getLicense(record.chainId);
+        const [onChain, downloads] = await Promise.all([
+          this.chain.getLicense(record.chainId),
+          this.repo.listDownloads(record.chainId),
+        ]);
         if (onChain) {
           view.status = onChain.status;
           if (onChain.claimedAt !== undefined) view.claimedAt = onChain.claimedAt;
         }
-        view.downloads = (await this.repo.listDownloads(record.chainId)).length;
+        view.downloads = downloads.length;
         return view;
       }),
     );
