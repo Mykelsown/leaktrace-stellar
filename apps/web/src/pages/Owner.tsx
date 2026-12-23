@@ -31,10 +31,12 @@ function Datasets({ session }: { session: Session }) {
     error,
     reload: load,
   } = useLoad(() => api.myDatasets(session.token), session.token);
+  const [finished, setFinished] = useState(0);
 
   return (
     <div className="stack">
-      <RegisterDataset session={session} onDone={load} />
+      {/* A fresh form once an unfinished upload is finished, so its old error goes away. */}
+      <RegisterDataset key={finished} session={session} onDone={load} />
       <div className="card">
         <h2>Your datasets</h2>
         {error && <Notice tone="bad">{error}</Notice>}
@@ -70,7 +72,14 @@ function Datasets({ session }: { session: Session }) {
                           Open
                         </Link>
                       ) : (
-                        <FinishRegistration session={session} draft={d} onDone={load} />
+                        <FinishRegistration
+                          session={session}
+                          draft={d}
+                          onDone={() => {
+                            setFinished((n) => n + 1);
+                            load();
+                          }}
+                        />
                       )}
                     </td>
                   </tr>
