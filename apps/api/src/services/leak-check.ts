@@ -14,6 +14,8 @@
  *   2. Each dataset gets a daily budget of such checks. Once it is used up, the dataset's
  *      public results pause until the next day (UTC), and the paused answer is the same
  *      whether or not the file holds canaries, so it gives nothing away.
+ *   3. A file that is already on a public report is exempt from the budget. Its hash and the
+ *      result are on the ledger, so checking it again reveals nothing new.
  * On top, each client has an hourly limit on checks of any kind.
  */
 import {
@@ -27,6 +29,7 @@ import {
   toHex,
   type ColumnKind,
 } from '@leaktrace/core';
+import type { Chain } from '../chain.js';
 import type { Repo } from '../data/repo.js';
 import { ApiError, badRequest, forbidden, notFound } from '../errors.js';
 
@@ -69,9 +72,24 @@ export interface LeakCheckLimits {
 export class LeakCheckService {
   constructor(
     private readonly repo: Repo,
+    private readonly chain: Pick<Chain, 'findReport'>,
     private readonly limits: LeakCheckLimits,
     private readonly now: () => number,
   ) {}
+
+  /** Whether this exact file is on the public report of every license it matched. */
+  private async alreadyReported(licenseIds: number[], evidenceHash: string): Promise<boolean> {
+    if (licenseIds.length === 0) return false;
+    try {
+      const reports = await Promise.all(
+        licenseIds.map((id) => this.chain.findReport(id, evidenceHash)),
+      );
+      return reports.every((id) => id !== undefined);
+    } catch {
+      // The ledger could not be read: apply the budget as for any other file.
+      return false;
+    }
+  }
 
   /** `client` is an opaque key for the caller (a salted hash of their IP). */
   async check(file: Uint8Array, client: string): Promise<PublicLeakCheck> {
@@ -140,11 +158,13 @@ export class LeakCheckService {
         const license = licenses.find((l) => l.chainId === match.licenseId)!;
         return { match, license };
       });
-      const allowed = await this.repo.takePublicCheck(
-        datasetId,
-        day,
-        this.limits.perDatasetPerDay,
-        {
+      const reported = await this.alreadyReported(
+        found.map(({ match }) => match.licenseId),
+        hash,
+      );
+      const allowed =
+        reported ||
+        (await this.repo.takePublicCheck(datasetId, day, this.limits.perDatasetPerDay, {
           at: now,
           fileHash: hash,
           dataRows: result.dataRows,
@@ -155,8 +175,7 @@ export class LeakCheckService {
             total: match.total,
             confidenceBps: match.confidenceBps,
           })),
-        },
-      );
+        }));
       if (!allowed) {
         paused.push({ datasetId, datasetName: dataset.name });
         continue;

@@ -109,6 +109,7 @@ export function createApp(deps: Deps): Hono {
   const copies = new CopyService(repo, chain, now);
   const leakCheck = new LeakCheckService(
     repo,
+    chain,
     {
       perClientPerHour: deps.config.leakChecksPerHour,
       perDatasetPerDay: deps.config.publicChecksPerDatasetPerDay,

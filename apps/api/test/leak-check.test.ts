@@ -219,6 +219,33 @@ describe('leak check probing defences', () => {
     expect(second).toMatchObject({ matches: [], paused: [{ datasetId: 1 }] });
   });
 
+  it('never pauses a file that is already on the public report, but still pauses edits of it', async () => {
+    const { t, owner, recordOf, check } = await setup({ PUBLIC_CHECKS_PER_DATASET_PER_DAY: '1' });
+    const { realPlusCanary, canaryOnly } = await probes(recordOf);
+    const first = (await (await check(realPlusCanary)).json()) as PublicLeakCheck;
+    expect(((await (await check(realPlusCanary)).json()) as PublicLeakCheck).matches).toEqual([]);
+
+    t.chain.reports.set(`10:${first.fileHash}`, 1);
+    for (let i = 0; i < 3; i++) {
+      const again = (await (await check(realPlusCanary)).json()) as PublicLeakCheck;
+      expect(again).toEqual(first);
+    }
+    const edited = (await (await check(canaryOnly)).json()) as PublicLeakCheck;
+    expect(edited).toMatchObject({ matches: [], paused: [{ datasetId: 1 }] });
+    const log = await owner.get('/api/owner/datasets/1/public-checks');
+    expect((await log.json()) as unknown[]).toHaveLength(1);
+  });
+
+  it('applies the budget when the ledger cannot be read', async () => {
+    const { t, recordOf, check } = await setup({ PUBLIC_CHECKS_PER_DATASET_PER_DAY: '1' });
+    t.chain.findReport = async () => {
+      throw new Error('fetch failed');
+    };
+    const { canaryOnly } = await probes(recordOf);
+    expect(((await (await check(canaryOnly)).json()) as PublicLeakCheck).matches).toHaveLength(1);
+    expect(((await (await check(canaryOnly)).json()) as PublicLeakCheck).paused).toHaveLength(1);
+  });
+
   it('limits checks per client per hour and stores no raw IP', async () => {
     const { t, check } = await setup({ LEAK_CHECKS_PER_HOUR: '2', CLIENT_IP_HEADER: 'x-test-ip' });
     const a = { 'x-test-ip': '203.0.113.7' };
