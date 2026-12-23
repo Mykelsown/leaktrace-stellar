@@ -48,10 +48,14 @@ const env = {
   APP_ORIGIN: web,
   PORT: '8787',
 };
-if (record) {
+// The files are saved last, so a seed that was stopped partway has none yet.
+const master = await optional(`demo/data/${LEAKED.file}`);
+const leakerCopy = await optional(`demo/data/${LEAKER_COPY}`);
+const complete = record !== undefined && master !== undefined && leakerCopy !== undefined;
+if (complete) {
   await restoreDemo(new Repo(createStore(loadConfig(env))), record, {
-    master: await text(`demo/data/${LEAKED.file}`),
-    leakerCopy: await text(`demo/data/${LEAKER_COPY}`),
+    master,
+    leakerCopy,
   });
 }
 
@@ -72,7 +76,9 @@ function start(cwd: string, args: string[], extra: Record<string, string>) {
 process.on('SIGINT', () => stop(0));
 process.on('SIGTERM', () => stop(0));
 
-start('apps/api', ['--import', 'tsx', 'src/server.ts'], env);
+// Node gives each address 250 ms to connect, which slow connections often miss.
+const patient = '--network-family-autoselection-attempt-timeout=5000';
+start('apps/api', [patient, '--import', 'tsx', 'src/server.ts'], env);
 start('apps/web', [fileURLToPath(new URL('node_modules/vite/bin/vite.js', root)), '--strictPort'], {
   VITE_CONTRACT_ID: contractId,
   VITE_API_URL: '',
@@ -81,6 +87,6 @@ start('apps/web', [fileURLToPath(new URL('node_modules/vite/bin/vite.js', root))
 console.log(`
 LeakTrace is starting at ${web}
 Contract ${contractId} on Stellar testnet
-${record ? `Try the sample leak: ${web}/check\nIts report:          ${web}/reports/${record.reportId}` : 'No demo data yet: this contract has not been seeded.'}
+${complete ? `Try the sample leak: ${web}/check\nIts report:          ${web}/reports/${record.reportId}` : 'No demo data yet: this contract has not been seeded.'}
 Press Ctrl+C to stop.
 `);

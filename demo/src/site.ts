@@ -122,8 +122,10 @@ export class Site {
     };
     return {
       datasets: () => get<DatasetView[]>('/api/datasets/mine'),
+      // Uploads and prepared licenses are private drafts until they are on the ledger, so a
+      // spare one from a repeated call is never used and harms nothing.
       uploadDataset: (name, csv, file) =>
-        upload<DatasetView>('/api/datasets', { name, file: csvFile(csv, file) }),
+        withRetry(() => upload<DatasetView>('/api/datasets', { name, file: csvFile(csv, file) })),
       // Confirming twice is fine, so a lost answer can be asked for again.
       confirmDataset: async (draftId, datasetId) => {
         await withRetry(() =>
@@ -131,10 +133,13 @@ export class Site {
         );
       },
       licenses: (datasetId) => get<LicenseView[]>(`/api/datasets/${datasetId}/licenses`),
-      prepareLicense: async (datasetId, partner, label) =>
-        (await (
-          await this.post(`/api/datasets/${datasetId}/licenses`, { partner, label }, token)
-        ).json()) as LicenseView,
+      prepareLicense: (datasetId, partner, label) =>
+        withRetry(
+          async () =>
+            (await (
+              await this.post(`/api/datasets/${datasetId}/licenses`, { partner, label }, token)
+            ).json()) as LicenseView,
+        ),
       confirmLicense: async (draftId, licenseId) => {
         await withRetry(() =>
           this.post(`/api/licenses/drafts/${draftId}/confirm`, { licenseId }, token),

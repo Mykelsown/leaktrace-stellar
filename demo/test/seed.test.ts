@@ -124,12 +124,22 @@ class FakeLedger implements Ledger {
   }
 }
 
-function appOver(ledger: FakeLedger, blobs = new MemoryBlobs()) {
+function appOver(
+  ledger: FakeLedger,
+  blobs = new MemoryBlobs(),
+  /** Answers 503 instead, as the API does when it cannot reach Stellar. */
+  unavailable: (path: string) => boolean = () => false,
+) {
   const config = testConfig();
   const store = new EncryptedStore(blobs, config.dataKey);
   const app = createApp({ config, store, chain: ledger.chain(), log: () => {} });
   const origin = 'http://localhost';
-  const site = new Site(origin, async (url, init) => app.request(url.slice(origin.length), init));
+  const site = new Site(origin, async (url, init) => {
+    const path = url.slice(origin.length);
+    return unavailable(path)
+      ? Response.json({ error: { code: 'network_unavailable' } }, { status: 503 })
+      : app.request(path, init);
+  });
   return { site, repo: new Repo(store) };
 }
 
@@ -252,6 +262,19 @@ describe('seeding the demo', () => {
       await expect(seed(deps)).rejects.toThrow('stopped by the user');
     }
     await runAll();
+    expect(ledger.writes).toEqual(STORY);
+  });
+
+  it('repeats a request the site could not answer for a moment', async () => {
+    const failed = new Set<string>();
+    const app = appOver(ledger, new MemoryBlobs(), (path) => {
+      const first = /datasets$|licenses$|report-prep$/.test(path) && !failed.has(path);
+      failed.add(path);
+      return first;
+    });
+    deps = { ...deps, site: app.site };
+    await runAll();
+    expect(failed.size).toBeGreaterThan(4);
     expect(ledger.writes).toEqual(STORY);
   });
 
