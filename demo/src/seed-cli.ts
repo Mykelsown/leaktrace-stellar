@@ -8,11 +8,15 @@
  * transaction hash. Needs the Stellar CLI, which holds the demo accounts' keys.
  */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { setDefaultAutoSelectFamilyAttemptTimeout } from 'node:net';
 import { parseArgs } from 'node:util';
 import { demoIdentity, PREFIX, type Identity } from './identities.js';
 import { ContractLedger } from './ledger.js';
 import { PARTNERS, revokeCourier, seed, type SeedRecord } from './seed.js';
 import { Site } from './site.js';
+
+// Node gives each address 250 ms to connect, which slow connections often miss.
+setDefaultAutoSelectFamilyAttemptTimeout(5000);
 
 const { values } = parseArgs({
   options: {
