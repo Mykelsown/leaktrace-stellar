@@ -59,6 +59,9 @@ describe('dataset registration', () => {
       owner.post(`/api/datasets/drafts/${body.draftId}/confirm`, { datasetId: 4 });
 
     expect((await confirm()).status).toBe(404);
+    // An upload whose confirm failed is still listed, so the owner can finish it.
+    const pending = (await (await owner.get('/api/datasets/mine')).json()) as Summary[];
+    expect(pending.map((d) => [d.draftId, d.datasetId])).toEqual([[body.draftId, undefined]]);
     t.chain.datasets.set(4, {
       id: 4,
       owner: owner.address,

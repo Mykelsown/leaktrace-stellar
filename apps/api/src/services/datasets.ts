@@ -143,8 +143,12 @@ export class DatasetService {
     return summarize(record);
   }
 
+  /** The owner's uploads, oldest first. Unconfirmed ones (no datasetId) can still be finished. */
   async listForOwner(owner: string): Promise<DatasetSummary[]> {
-    const all = await this.repo.listDatasets();
-    return all.filter((d) => d.owner === owner).map(summarize);
+    const all = await this.repo.listDatasetDrafts();
+    return all
+      .filter((d) => d.owner === owner)
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map(summarize);
   }
 }

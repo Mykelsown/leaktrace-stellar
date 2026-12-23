@@ -108,6 +108,17 @@ export class Repo {
     return records.filter((r): r is DatasetRecord => r !== undefined && r.chainId !== undefined);
   }
 
+  /** Every dataset upload, confirmed or not. */
+  async listDatasetDrafts(): Promise<DatasetRecord[]> {
+    const keys = await this.store.list('datasets/drafts/');
+    const records = await Promise.all(
+      keys.map((key) =>
+        this.getDatasetDraft(key.slice('datasets/drafts/'.length, -'.json'.length)),
+      ),
+    );
+    return records.filter((r): r is DatasetRecord => r !== undefined);
+  }
+
   getMaster(draftId: string): Promise<Uint8Array | undefined> {
     return this.store.getBytes(`masters/${draftId}.csv`);
   }
