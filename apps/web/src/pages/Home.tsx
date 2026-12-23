@@ -1,4 +1,8 @@
 import { useEffect, useState } from 'react';
+import flock from '../assets/flock.webp';
+import hero from '../assets/hero.webp';
+import trace from '../assets/trace.webp';
+import { Art } from '../components/Art';
 import { Link, Num, Spinner } from '../components/ui';
 import { explorerLink } from '../config';
 import { reads, type Counts, type Dataset, type License, type Report } from '../lib/chain';
@@ -34,21 +38,25 @@ const STATS = [
 const STEPS = [
   {
     title: 'Register',
+    art: 'register',
     text: "The owner registers a dataset. Only the file's hash goes on the ledger; the data stays private.",
   },
   {
     title: 'License',
+    art: 'license',
     text: 'Each partner gets their own copy with a few realistic fake rows (canaries). A commitment to them goes on the ledger before release, and the partner signs for their exact copy.',
   },
   {
     title: 'Check',
+    art: 'check',
     text: 'When a file leaks, anyone can drop it on Leak check. The canaries name the copy it came from, even after columns are renamed or values reformatted.',
   },
   {
     title: 'Prove',
+    art: 'prove',
     text: 'The owner files the proof. The contract accepts it only if the revealed canaries match the commitment. The partner can reply once. Nobody can edit either.',
   },
-];
+] as const;
 
 interface Latest {
   report: Report;
@@ -80,98 +88,135 @@ export function Home() {
   }, []);
 
   return (
-    <div className="stack">
+    <div className="home">
       <section className="hero">
-        <h1>Share data with partners. If it leaks, prove who leaked it.</h1>
-        <p>
-          When a customer file shared with delivery firms, credit bureaus and vendors turns up for
-          sale, every partner says "not us". LeakTrace hides unique canary rows in each partner's
-          copy and records who got which copy on Stellar before release, so a leak names its source
-          with evidence neither side can edit.
-        </p>
-        <div className="row">
-          <Link to="/check" className="button">
-            Check a leaked file
-          </Link>
-          <Link to="/owner" className="button secondary">
-            I own a dataset
-          </Link>
-          <Link to="/partner" className="button secondary">
-            I am a partner
-          </Link>
+        <div>
+          <h1>
+            Share data with partners. If it leaks, <mark>prove who leaked it.</mark>
+          </h1>
+          <p>
+            When a customer file turns up for sale, every partner says "not us". LeakTrace hides
+            unique canary rows in each partner's copy and records who got which copy on Stellar
+            before release, so a leak names its source with evidence neither side can edit.
+          </p>
+          <div className="row">
+            <Link to="/check" className="button">
+              Check a leaked file
+            </Link>
+            <Link to="/owner" className="button secondary">
+              I own a dataset
+            </Link>
+            <Link to="/partner" className="button secondary">
+              I am a partner
+            </Link>
+          </div>
         </div>
+        <img
+          className="hero-art"
+          src={hero}
+          alt="A canary perched on a stack of glass data sheets, each with one yellow row"
+          width={1000}
+          height={1150}
+          fetchPriority="high"
+        />
       </section>
 
-      <section className="stack">
-        <h2>Live on the ledger</h2>
-        <div className="grid four">
+      <section className="card ledger" aria-label="Live on the ledger">
+        <div className="counts">
           {(['datasets', 'licenses', 'reports'] as const).map((key) => (
-            <div className="card" key={key}>
+            <div key={key}>
               <div className="stat">
                 {counts ? counts[key] : counts === null ? 'n/a' : <Spinner />}
               </div>
-              <div className="muted">
-                {key === 'reports' ? 'verified leak reports' : key} registered
-              </div>
+              <div className="muted">{key === 'reports' ? 'verified leak reports' : key}</div>
             </div>
           ))}
-          <div className="card">
-            <div className="faint">Contract on Stellar testnet</div>
-            <a href={explorerLink.contract()} target="_blank" rel="noreferrer">
-              View on stellar.expert
-            </a>
-          </div>
         </div>
-        {latest && (
-          <div className="card">
-            <div className="faint">Latest verified report</div>
-            <h3>
-              <Link to={`/reports/${latest.report.id}`}>
-                {latest.dataset ? latest.dataset.name : 'Leak report'}
-              </Link>
-              {latest.license && <> traced to {latest.license.label}</>}{' '}
-              <Num of="report" id={latest.report.id} />
-            </h3>
-            <p className="muted">
-              {latest.report.matched_indices.length} of {latest.report.total} canaries found,
-              confidence {percent(latest.report.confidence_bps)}, filed{' '}
-              {formatTime(latest.report.filed_at)}.
-            </p>
-          </div>
-        )}
+        <div className="latest">
+          {latest ? (
+            <>
+              <h2>
+                <Link to={`/reports/${latest.report.id}`}>
+                  {latest.dataset ? latest.dataset.name : 'Leak report'}
+                </Link>
+                {latest.license && <> traced to {latest.license.label}</>}{' '}
+                <Num of="report" id={latest.report.id} />
+              </h2>
+              <p className="muted">
+                Latest verified report: {latest.report.matched_indices.length} of{' '}
+                {latest.report.total} canaries found, confidence{' '}
+                {percent(latest.report.confidence_bps)}, filed {formatTime(latest.report.filed_at)}.
+              </p>
+            </>
+          ) : (
+            <h2>Live on the ledger</h2>
+          )}
+          <a href={explorerLink.contract()} target="_blank" rel="noreferrer">
+            View the contract on stellar.expert
+          </a>
+        </div>
       </section>
 
-      <section className="stack">
-        <h2>How it works</h2>
-        <div className="grid four steps">
+      <section>
+        <h2 className="section-title">How it works</h2>
+        <ol className="grid four steps">
           {STEPS.map((s) => (
-            <div className="card" key={s.title}>
+            <li className="card" key={s.title}>
+              <Art name={s.art} size={140} />
               <h3>{s.title}</h3>
               <p className="muted">{s.text}</p>
-            </div>
+            </li>
           ))}
+        </ol>
+      </section>
+
+      <section>
+        <img
+          className="flock"
+          src={flock}
+          alt="Six birds on a wire. Five are clear glass and one is a yellow canary"
+          width={1500}
+          height={325}
+          loading="lazy"
+        />
+        <div className="why">
+          <h2 className="section-title">Partners are where the data gets out</h2>
+          <dl className="facts">
+            {STATS.map((s) => (
+              <div key={s.source}>
+                <dt className="stat">{s.value}</dt>
+                <dd>
+                  {s.text}{' '}
+                  <a href={s.href} target="_blank" rel="noreferrer">
+                    {s.source}
+                  </a>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      <section className="stack">
-        <h2>Why it matters</h2>
-        <div className="grid four">
-          {STATS.map((s) => (
-            <div className="card" key={s.source}>
-              <div className="stat">{s.value}</div>
-              <p className="muted">{s.text}</p>
-              <a className="faint" href={s.href} target="_blank" rel="noreferrer">
-                {s.source}
-              </a>
-            </div>
-          ))}
+      <section className="card deep proof">
+        <div>
+          <h2 className="section-title">The trick already works. The record did not.</h2>
+          <p>
+            In April 2026 Elections Alberta traced a leaked voter list to one party's copy using
+            fake names planted in each copy. But the record of who got which copy sat in the
+            agency's own files, so the accused side could dispute it. LeakTrace puts that record on
+            a public ledger before release.
+          </p>
+          <Link to="/check" className="button canary">
+            Trace the sample leak
+          </Link>
         </div>
-        <p className="muted">
-          The tracing trick already works: in April 2026 Elections Alberta traced a leaked voter
-          list to one party's copy using fake names planted in each copy. But the record of who got
-          which copy sat in the agency's own files, so the accused side could dispute it. LeakTrace
-          puts that record on a public ledger before release.
-        </p>
+        <img
+          src={trace}
+          alt="A magnifying glass over rows of data, picking out the one yellow row"
+          width={900}
+          height={659}
+          loading="lazy"
+        />
       </section>
     </div>
   );
