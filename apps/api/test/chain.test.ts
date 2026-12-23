@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ChainError, ContractChain, contractChain, contractErrorName } from '../src/chain.js';
+import {
+  ChainError,
+  ContractChain,
+  contractChain,
+  contractErrorName,
+  NetworkError,
+} from '../src/chain.js';
 import { testConfig } from './helpers.js';
 
 const ok = <T>(value: T) => ({ isOk: () => true, unwrap: () => value });
@@ -99,7 +105,7 @@ describe('ContractChain', () => {
     const flaky = new ContractChain({
       get_dataset: () => {
         calls++;
-        return calls < 3 ? Promise.reject(new Error('fetch failed')) : failed(1);
+        return calls < 5 ? Promise.reject(new Error('fetch failed')) : failed(1);
       },
       get_license: () => Promise.reject(new Error('fetch failed')),
       find_license: () => Promise.reject(new Error('bad argument')),
@@ -107,10 +113,14 @@ describe('ContractChain', () => {
       report_for_license: () => tx(undefined),
     });
     expect(await flaky.getDataset(1)).toBeUndefined();
-    expect(calls).toBe(3);
-    await expect(flaky.getLicense(1)).rejects.toThrow(/could not read license/);
-    await expect(flaky.findLicense(1, 'G')).rejects.toThrow(/could not read license lookup/);
-  });
+    expect(calls).toBe(5);
+    const gaveUp = flaky.getLicense(1);
+    await expect(gaveUp).rejects.toThrow(/could not read license/);
+    await expect(gaveUp).rejects.toBeInstanceOf(NetworkError);
+    const refused = flaky.findLicense(1, 'G');
+    await expect(refused).rejects.toThrow(/could not read license lookup/);
+    await expect(refused).rejects.not.toBeInstanceOf(NetworkError);
+  }, 20_000);
 });
 
 // Reads the dev contract on testnet. Opt-in, since it needs the network:

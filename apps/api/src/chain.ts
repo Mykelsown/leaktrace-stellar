@@ -44,6 +44,14 @@ export class ChainError extends Error {
   }
 }
 
+/** The Stellar RPC could not be reached, even after retries. Worth trying again later. */
+export class NetworkError extends ChainError {
+  constructor(message: string, options?: { cause: unknown }) {
+    super(message, options);
+    this.name = 'NetworkError';
+  }
+}
+
 /** The getters of the generated client that this module uses. */
 type Reads = Pick<
   Client,
@@ -92,14 +100,18 @@ function toLicense(l: License): ChainLicense {
 const TRANSIENT = /fetch failed|timeout|timed out|ECONNRESET|ETIMEDOUT|socket hang up|network/i;
 
 /** Retries reads that failed for network reasons; reads are always safe to repeat. */
-async function withRetry<T>(what: string, call: () => Promise<T>, attempts = 3): Promise<T> {
+/** Short network drops are common; five tries over about three seconds ride most of them out. */
+async function withRetry<T>(what: string, call: () => Promise<T>, attempts = 5): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await call();
     } catch (error) {
       const message = error instanceof Error ? `${error.message} ${String(error.cause ?? '')}` : '';
-      if (i >= attempts || !TRANSIENT.test(message)) {
+      if (!TRANSIENT.test(message)) {
         throw new ChainError(`could not read ${what} from the network`, { cause: error });
+      }
+      if (i >= attempts) {
+        throw new NetworkError(`could not read ${what} from the network`, { cause: error });
       }
       await new Promise((resolve) => setTimeout(resolve, 300 * i));
     }

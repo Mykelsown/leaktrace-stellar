@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { NetworkError } from '../src/chain.js';
 import { customersCsv, testApp, type Wallet } from './helpers.js';
 
 const csvFile = (text: string, name = 'customers.csv') =>
@@ -78,6 +79,20 @@ describe('dataset registration', () => {
     expect(mine.map((d) => d.datasetId)).toEqual([4]);
     const other = await t.signIn();
     expect(await (await other.get('/api/datasets/mine')).json()).toEqual([]);
+  });
+
+  it('says plainly when the Stellar network cannot be reached', async () => {
+    const t = testApp();
+    const owner = await t.signIn();
+    const { body } = await upload(owner);
+    t.chain.getDataset = () => Promise.reject(new NetworkError('could not read dataset'));
+    const res = await owner.post(`/api/datasets/drafts/${body.draftId}/confirm`, {
+      datasetId: 1,
+    });
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: { code: string } }).error.code).toBe(
+      'network_unavailable',
+    );
   });
 
   it('refuses to link a dataset whose on-chain record differs', async () => {

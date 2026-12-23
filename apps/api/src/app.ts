@@ -9,7 +9,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import type { Config } from './config.js';
 import { ApiError } from './errors.js';
-import { contractChain, type Chain } from './chain.js';
+import { contractChain, NetworkError, type Chain } from './chain.js';
 import { createStore, type EncryptedStore } from './data/index.js';
 import { Repo } from './data/repo.js';
 import { authRoutes, requireSession } from './routes/auth.js';
@@ -75,6 +75,17 @@ export function createApp(deps: Deps): Hono {
       return c.json({ error: { code: 'bad_request', message } }, error.status);
     }
     log(`${c.req.method} ${c.req.path} failed`, error);
+    if (error instanceof NetworkError) {
+      return c.json(
+        {
+          error: {
+            code: 'network_unavailable',
+            message: 'Could not reach the Stellar network. Please try again in a moment.',
+          },
+        },
+        503,
+      );
+    }
     return c.json(
       {
         error: { code: 'internal', message: 'Something went wrong on our side. Please try again.' },
