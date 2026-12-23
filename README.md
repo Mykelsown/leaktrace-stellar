@@ -2,6 +2,8 @@
 
 Share data with partners. If it leaks, prove who leaked it.
 
+![LeakTrace: a canary perched on a stack of glass data sheets](docs/images/home.png)
+
 Live app: **https://leaktrace.mykelsown.workers.dev** (Stellar testnet)
 
 When a customer file shared with delivery firms, credit bureaus and vendors turns up for sale, every partner says "not us". LeakTrace gives each partner their own copy with a few realistic fake rows (canaries) that exist nowhere else, and commits to those rows on Stellar before the copy is released. When a file leaks, the canaries in it name the copy it came from, and the contract accepts a report only if the revealed canaries match what was committed.
