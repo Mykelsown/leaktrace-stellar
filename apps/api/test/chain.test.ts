@@ -21,8 +21,8 @@ const license = {
   dataset_id: 1,
   partner: 'GPARTNER',
   label: 'Courier Co',
-  commitment: Buffer.alloc(32, 1),
-  copy_hash: Buffer.alloc(32, 2),
+  commitment: new Uint8Array(32).fill(1),
+  copy_hash: new Uint8Array(32).fill(2),
   canary_count: 5,
   status: { tag: 'Active', values: undefined },
   issued_at: 10n,
@@ -40,7 +40,7 @@ describe('contractErrorName', () => {
 });
 
 describe('ContractChain', () => {
-  it('converts contract records', async () => {
+  it('converts contract records, with bytes as the SDK returns them (plain Uint8Arrays)', async () => {
     const chain = new ContractChain({
       get_dataset: () =>
         tx(
@@ -49,7 +49,7 @@ describe('ContractChain', () => {
             owner: 'GOWNER',
             name: 'Customers',
             row_count: 500,
-            file_hash: Buffer.alloc(32, 9),
+            file_hash: new Uint8Array(32).fill(9),
             created_at: 1n,
           }),
         ),

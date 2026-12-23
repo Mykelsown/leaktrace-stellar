@@ -61,7 +61,8 @@ interface ReadTx<T> {
   simulation?: unknown;
 }
 
-const hex = (b: Buffer) => b.toString('hex');
+// The SDK hands back bytes as plain Uint8Arrays, whose toString ignores 'hex'.
+const hex = (b: Uint8Array) => Buffer.from(b).toString('hex');
 
 function toDataset(d: Dataset): ChainDataset {
   return {
