@@ -1,0 +1,10 @@
+{
+  "network": "testnet",
+  "name": "judging",
+  "contractId": "CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7",
+  "wasmHash": "95f0218edc099f7e0f00f1156654c5bbfad2ebcfea3c98d4ddd6f789b47d3ad6",
+  "deployer": "GCVVAJSONU3WSYXVHJKXLB3MDAF2N5F6O2KIIBP77BLS6AAKDNEUOIBX",
+  "uploadTx": "7e640043fc83e379e0a1291ef0c100c5fc4bde2e3b78f0f1b3be4fbe3c35929f",
+  "deployTx": "8adf7b67da8b4290b3c920f58581b55fa99ff9ddf9d62a93782c1628d0dd4b79",
+  "deployedAt": "2026-12-23T20:25:51Z"
+}
