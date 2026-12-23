@@ -28,3 +28,7 @@ apps/api/data/
 .idea/
 .DS_Store
 *.log
+
+# Cloudflare Wrangler
+.wrangler/
+.dev.vars*

@@ -38,6 +38,7 @@ leaves the function, so Neon only ever holds ciphertext.
 | `CLIENT_IP_HEADER` | `x-real-ip` (Vercel sets it from the connection; clients cannot forge it).                           |
 | `MAX_UPLOAD_BYTES` | `4194304` (4 MB). Vercel Functions accept request bodies up to 4.5 MB.                               |
 | `VITE_CONTRACT_ID` | Same as `CONTRACT_ID`. Read when the web app is built, so redeploy after changing it.                |
+| `PROXY_SECRET`     | Optional secret, only with the Cloudflare forwarder. See [deploy-forwarder.md](deploy-forwarder.md). |
 
 The other settings in `apps/api/.env.example` have working defaults (`NETWORK=testnet`,
 the public testnet RPC, the leak check limits).

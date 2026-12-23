@@ -1,0 +1,11 @@
+{
+  "name": "leaktrace",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // No request logs: they would hold visitors' addresses.
+  "observability": { "enabled": false },
+  // PROXY_SECRET is set with `wrangler secret put`, never here.
+  "vars": { "TARGET_ORIGIN": "https://leaktrace-stellar.vercel.app" },
+}
