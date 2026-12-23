@@ -58,10 +58,13 @@ Stored records are filed under their number on the ledger (dataset 1, license 1)
 new contract starts again at 1. A new contract therefore needs an **empty database**: with
 the old one, registering fails or mixes with the old contract's records.
 
-1. Create a new, empty Neon database or project. Leave the old one as it is: it still
-   belongs to the old contract. Do not use a Neon branch that copies the old data.
-2. In Vercel, change `DATABASE_URL`, `CONTRACT_ID` and `VITE_CONTRACT_ID` together.
-   Paste `DATABASE_URL` straight from Neon; never share it or commit it.
+1. In the project's Storage tab, create a new Neon database (Create Storage, Neon). Then
+   disconnect the old one from the project, without deleting it: it still belongs to the
+   old contract. Connect the new one, with no custom prefix, so it sets `DATABASE_URL`. Do
+   not use a Neon branch, which would copy the old data. The running deployment keeps the
+   settings it was built with until the next deploy. If you set `DATABASE_URL` by hand
+   instead, paste it straight from Neon; never share it or commit it.
+2. Change `CONTRACT_ID` and `VITE_CONTRACT_ID` to the new contract.
 3. Redeploy once, so all three take effect at the same time.
 4. Check that `/api/health` shows the new contract before anyone registers a dataset.
 
