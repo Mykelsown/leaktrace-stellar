@@ -17,6 +17,24 @@ No wallet needed:
 
 To go through it as an owner, connect a testnet wallet that can sign messages (Varial, xBull, LOBSTR or Hana), register a CSV of at least 20 rows, and license a copy to a second account.
 
+## Screenshots
+
+**Leak check.** The disguised sample file traces to one partner.
+
+![Leak check: the sample file traced to Collections Agency with 99.8% confidence](docs/images/check.png)
+
+**Leak report.** Read from the ledger, with the partner's response.
+
+![Leak report for Loan Applicants 2026: 4 of 5 canaries found in Collections Agency's copy](docs/images/report.png)
+
+**Verify this yourself.** The browser confirms the report from the file and the ledger.
+
+![Verify this yourself: every canary the report claims is confirmed, and the file is the one the report names](docs/images/verify.png)
+
+**Activity.** The contract's events, each linked to its transaction.
+
+![Activity: the demo's events with links to their transactions](docs/images/activity.png)
+
 ## On Stellar testnet
 
 Contract: [`CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7`](https://stellar.expert/explorer/testnet/contract/CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7)
