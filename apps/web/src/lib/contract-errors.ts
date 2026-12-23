@@ -2,6 +2,8 @@
  * Plain messages for the contract's error codes (contracts/leaktrace/src/errors.rs). The
  * codes are stable; the wallet and RPC only report "Error(Contract, #N)".
  */
+import { isNetworkFailure } from './retry';
+
 export const CONTRACT_ERRORS: Record<number, { name: string; message: string }> = {
   1: { name: 'DatasetNotFound', message: 'That dataset is not on the ledger.' },
   2: { name: 'LicenseNotFound', message: 'That license is not on the ledger.' },
@@ -65,7 +67,7 @@ export function describeChainError(error: unknown): string {
   }
   const text = error instanceof Error ? error.message : String(error);
   if (/reject|declin|denied|cancel/i.test(text)) return 'The wallet request was cancelled.';
-  if (/fetch failed|network|timeout|timed out/i.test(text)) {
+  if (isNetworkFailure(error) || /network/i.test(text)) {
     return 'Could not reach the Stellar network. Check your connection and try again.';
   }
   return text || 'Something went wrong with the transaction.';

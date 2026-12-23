@@ -71,7 +71,8 @@ export function Home() {
         setLatest(license ? { report, license } : { report });
       })
       .catch(() => {
-        setCounts(null);
+        // Keep the counts if only the latest report could not be read.
+        setCounts((c) => c ?? null);
         setLatest(null);
       });
   }, []);

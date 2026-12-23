@@ -5,6 +5,7 @@
  */
 import { rpc, scValToNative, type xdr } from '@leaktrace/contract-client';
 import { config } from '../config';
+import { withRetry } from './retry';
 import { shortAddress } from './format';
 
 export interface ActivityItem {
@@ -105,17 +106,18 @@ export async function recentActivity(
   limit = 100,
 ): Promise<{ items: ActivityItem[]; oldestLedger: number }> {
   const server = new rpc.Server(config.rpcUrl);
-  const health = await server.getHealth();
+  const health = await withRetry(() => server.getHealth());
   const oldestLedger = health.oldestLedger + 1;
   const filters = [{ type: 'contract' as const, contractIds: [config.contractId] }];
 
   const readSlice = async ([startLedger, endLedger]: [number, number]) => {
     const events: rpc.Api.EventResponse[] = [];
-    let page = await server.getEvents({ startLedger, endLedger, filters, limit });
+    let page = await withRetry(() => server.getEvents({ startLedger, endLedger, filters, limit }));
     for (let i = 0; i < MAX_PAGES; i++) {
       events.push(...page.events);
       if (page.events.length < limit) break;
-      page = await server.getEvents({ cursor: page.cursor, filters, limit });
+      const { cursor } = page;
+      page = await withRetry(() => server.getEvents({ cursor, filters, limit }));
     }
     return events.filter((e) => e.ledger < endLedger);
   };

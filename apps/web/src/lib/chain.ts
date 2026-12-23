@@ -16,6 +16,7 @@ import {
 import { Buffer } from 'buffer';
 import { config } from '../config';
 import { CONTRACT_ERRORS } from './contract-errors';
+import { withRetry } from './retry';
 
 export { describeChainError } from './contract-errors';
 
@@ -73,9 +74,9 @@ function simulationError(simulation: unknown): ContractCallError | undefined {
 
 /** Runs a read and returns its value; `undefined` when the record is not found. */
 async function read<T>(
-  call: Promise<{ result: unknown; simulation?: unknown }>,
+  call: () => Promise<{ result: unknown; simulation?: unknown }>,
 ): Promise<T | undefined> {
-  const tx = await call;
+  const tx = await withRetry(call);
   const failure = simulationError(tx.simulation);
   if (failure) {
     if (failure.code !== undefined && [1, 2, 3].includes(failure.code)) return undefined;
@@ -87,15 +88,16 @@ async function read<T>(
 }
 
 export const reads = {
-  counts: async () => (await read<Counts>(client().counts()))!,
-  dataset: (id: number) => read<Dataset>(client().get_dataset({ dataset_id: id })),
-  license: (id: number) => read<License>(client().get_license({ license_id: id })),
-  report: (id: number) => read<Report>(client().get_report({ report_id: id })),
-  response: (reportId: number) => read<Response>(client().get_response({ report_id: reportId })),
+  counts: async () => (await read<Counts>(() => client().counts()))!,
+  dataset: (id: number) => read<Dataset>(() => client().get_dataset({ dataset_id: id })),
+  license: (id: number) => read<License>(() => client().get_license({ license_id: id })),
+  report: (id: number) => read<Report>(() => client().get_report({ report_id: id })),
+  response: (reportId: number) =>
+    read<Response>(() => client().get_response({ report_id: reportId })),
   reportForLicense: (licenseId: number) =>
-    read<number>(client().report_for_license({ license_id: licenseId })),
+    read<number>(() => client().report_for_license({ license_id: licenseId })),
   findLicense: (datasetId: number, partner: string) =>
-    read<number>(client().find_license({ dataset_id: datasetId, partner })),
+    read<number>(() => client().find_license({ dataset_id: datasetId, partner })),
 };
 
 export interface WriteResult<T> {
@@ -118,7 +120,8 @@ export async function write<T>(
     }>;
   }>,
 ): Promise<WriteResult<T>> {
-  const tx = await build(client(address, signer));
+  // Building only simulates, so it is safe to repeat; signing and sending are never retried.
+  const tx = await withRetry(() => build(client(address, signer)));
   const failure = simulationError(tx.simulation);
   if (failure) throw failure;
   const sent = await tx.signAndSend();
@@ -134,12 +137,12 @@ export async function write<T>(
   return hash ? { value, hash } : { value };
 }
 
-/** Bytes from hex, for BytesN arguments. */
 /** Hex of bytes read from the contract. In the browser these are plain Uint8Arrays, whose toString ignores 'hex'. */
 export function bytesHex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** Bytes from hex, for BytesN arguments. */
 export function hexBuffer(hex: string): Buffer {
   return Buffer.from(hex, 'hex');
 }
