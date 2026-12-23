@@ -1,58 +1,22 @@
-import { useEffect, useState } from 'react';
 import { Address, Hash, Notice, Spinner } from '../components/ui';
 import { explorerLink } from '../config';
-import {
-  describeChainError,
-  reads,
-  type Dataset,
-  type License,
-  type Report,
-  type Response,
-  bytesHex,
-} from '../lib/chain';
+import { bytesHex, reads } from '../lib/chain';
 import { formatTime, percent, plural } from '../lib/format';
+import { useLoad } from '../lib/use-load';
 
-interface Loaded {
-  report: Report;
-  license?: License;
-  dataset?: Dataset;
-  response?: Response;
-}
-
-/** A filed leak report, read straight from the ledger. Public: no wallet needed. */
+/**
+ * A filed leak report, read straight from the ledger. Public: no wallet needed. The report
+ * shows as soon as it arrives; the license, dataset and response fill in after it.
+ */
 export function ReportPage({ reportId }: { reportId: number }) {
-  const [data, setData] = useState<Loaded | null>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const report = await reads.report(reportId);
-      if (!report) return null;
-      const [license, response] = await Promise.all([
-        reads.license(report.license_id),
-        reads.response(reportId),
-      ]);
-      const dataset = license ? await reads.dataset(license.dataset_id) : undefined;
-      return {
-        report,
-        ...(license ? { license } : {}),
-        ...(dataset ? { dataset } : {}),
-        ...(response ? { response } : {}),
-      };
-    })()
-      .then((loaded) => !cancelled && setData(loaded))
-      .catch((e: unknown) => !cancelled && setError(describeChainError(e)));
-    return () => {
-      cancelled = true;
-    };
-  }, [reportId]);
+  const key = String(reportId);
+  const { data: report, error } = useLoad(async () => (await reads.report(reportId)) ?? null, key);
+  const response = useLoad(async () => (await reads.response(reportId)) ?? null, key);
 
   if (error) return <Notice tone="bad">{error}</Notice>;
-  if (data === undefined) return <Spinner />;
-  if (data === null) return <Notice tone="warn">Report #{reportId} is not on the ledger.</Notice>;
+  if (report === undefined) return <Spinner />;
+  if (report === null) return <Notice tone="warn">Report #{reportId} is not on the ledger.</Notice>;
 
-  const { report, license, dataset, response } = data;
   const matched = report.matched_indices.length;
   return (
     <div className="stack">
@@ -87,41 +51,22 @@ export function ReportPage({ reportId }: { reportId: number }) {
         </div>
         <div className="card">
           <h2>Whose copy</h2>
-          {license ? (
-            <>
-              <p>
-                <strong>{license.label}</strong>, license #{license.id}
-                {dataset && (
-                  <>
-                    {' '}
-                    on dataset <strong>{dataset.name}</strong> (#{dataset.id})
-                  </>
-                )}
-                .
-              </p>
-              <p className="faint">
-                Partner wallet <Address value={license.partner} />. Licensed{' '}
-                {formatTime(license.issued_at)}
-                {license.claimed_at !== undefined && license.claimed_at !== null
-                  ? `, and the partner signed for this exact copy on ${formatTime(license.claimed_at)}`
-                  : ', copy not claimed'}
-                . License status: {license.status.tag}.
-              </p>
-            </>
-          ) : (
-            <p className="muted">License #{report.license_id}</p>
-          )}
+          <Accused licenseId={report.license_id} />
         </div>
       </div>
 
       <div className="card">
         <h2>Partner's response</h2>
-        {response ? (
+        {response.error ? (
+          <Notice tone="bad">{response.error}</Notice>
+        ) : response.data === undefined ? (
+          <Spinner />
+        ) : response.data ? (
           <>
             <p>
-              <em>{response.text}</em>
+              <em>{response.data.text}</em>
             </p>
-            <p className="faint">Posted {formatTime(response.responded_at)}.</p>
+            <p className="faint">Posted {formatTime(response.data.responded_at)}.</p>
           </>
         ) : (
           <p className="muted">
@@ -185,5 +130,45 @@ export function ReportPage({ reportId }: { reportId: number }) {
         </p>
       </div>
     </div>
+  );
+}
+
+/** The license the report names, and the dataset it is on. */
+function Accused({ licenseId }: { licenseId: number }) {
+  const { data: license, error } = useLoad(
+    async () => (await reads.license(licenseId)) ?? null,
+    String(licenseId),
+  );
+  if (error) return <Notice tone="bad">{error}</Notice>;
+  if (license === undefined) return <Spinner />;
+  if (license === null) return <p className="muted">License #{licenseId}</p>;
+  return (
+    <>
+      <p>
+        <strong>{license.label}</strong>, license #{license.id} on dataset{' '}
+        <DatasetName datasetId={license.dataset_id} />.
+      </p>
+      <p className="faint">
+        Partner wallet <Address value={license.partner} />. Licensed {formatTime(license.issued_at)}
+        {license.claimed_at !== undefined && license.claimed_at !== null
+          ? `, and the partner signed for this exact copy on ${formatTime(license.claimed_at)}`
+          : ', copy not claimed'}
+        . License status: {license.status.tag}.
+      </p>
+    </>
+  );
+}
+
+function DatasetName({ datasetId }: { datasetId: number }) {
+  const { data: dataset } = useLoad(
+    async () => (await reads.dataset(datasetId)) ?? null,
+    String(datasetId),
+  );
+  return dataset ? (
+    <>
+      <strong>{dataset.name}</strong> (#{datasetId})
+    </>
+  ) : (
+    <>#{datasetId}</>
   );
 }

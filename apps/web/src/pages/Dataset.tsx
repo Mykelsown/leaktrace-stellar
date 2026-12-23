@@ -43,19 +43,14 @@ export function Dataset({ datasetId }: { datasetId: number }) {
 }
 
 function DatasetView({ session, datasetId }: { session: Session; datasetId: number }) {
-  const {
-    data,
-    error,
-    reload: load,
-  } = useLoad(async () => {
-    const [mine, licenses] = await Promise.all([
-      api.myDatasets(session.token),
-      api.datasetLicenses(session.token, datasetId),
-    ]);
-    return { dataset: mine.find((d) => d.datasetId === datasetId) ?? null, licenses };
-  }, `${session.token}:${datasetId}`);
-  const dataset = data?.dataset;
-  const licenses = data?.licenses;
+  // Loaded apart: license status comes from the ledger, and the page need not wait for it.
+  const key = `${session.token}:${datasetId}`;
+  const { data: dataset, error } = useLoad(
+    async () =>
+      (await api.myDatasets(session.token)).find((d) => d.datasetId === datasetId) ?? null,
+    key,
+  );
+  const licenses = useLoad(() => api.datasetLicenses(session.token, datasetId), key);
 
   if (error) return <Notice tone="bad">{error}</Notice>;
   if (dataset === undefined) return <Spinner />;
@@ -72,8 +67,11 @@ function DatasetView({ session, datasetId }: { session: Session; datasetId: numb
           {dataset.columns.map((c) => `${c.header} (${c.kind})`).join(', ')}.
         </p>
       </div>
-      <IssueLicense session={session} datasetId={datasetId} onDone={load} />
-      <Licenses session={session} licenses={licenses} onChange={load} />
+      <IssueLicense session={session} datasetId={datasetId} onDone={licenses.reload} />
+      {licenses.error && <Notice tone="bad">{licenses.error}</Notice>}
+      {(licenses.data || !licenses.error) && (
+        <Licenses session={session} licenses={licenses.data} onChange={licenses.reload} />
+      )}
       <PublicChecks session={session} datasetId={datasetId} />
     </div>
   );
