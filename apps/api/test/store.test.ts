@@ -34,6 +34,9 @@ describe('LocalStore', () => {
     await store.set('b/1', bytes('other'));
     expect(new TextDecoder().decode(await store.get('a/1'))).toBe('uno');
     expect(await store.list('a/')).toEqual(['a/1', 'a/2']);
+    // Nested keys make folders on disk; those are not values and are not listed.
+    await store.set('c/day/0000.json', bytes('{}'));
+    expect(await store.list('c/')).toEqual(['c/day/0000.json']);
     expect(await new LocalStore(join(dir, 'missing')).list('')).toEqual([]);
   });
 

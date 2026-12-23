@@ -1,4 +1,5 @@
 /** BlobStore on the local disk, one file per key under a data directory. */
+import type { Dirent } from 'node:fs';
 import { mkdir, open, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -49,15 +50,17 @@ export class LocalStore implements BlobStore {
   }
 
   async list(prefix: string): Promise<string[]> {
-    let entries: string[];
+    let entries: Dirent[];
     try {
-      entries = await readdir(this.root, { recursive: true });
+      entries = await readdir(this.root, { recursive: true, withFileTypes: true });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
       throw error;
     }
+    // Only files are values: the folders that nested keys create are not.
     return entries
-      .map((entry) => relative(this.root, join(this.root, entry)).split(sep).join('/'))
+      .filter((entry) => entry.isFile())
+      .map((entry) => relative(this.root, join(entry.parentPath, entry.name)).split(sep).join('/'))
       .filter((key) => key.startsWith(prefix) && !key.endsWith('.tmp'))
       .filter((key) => {
         try {
