@@ -20,6 +20,11 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     // Only the path and query come from the visitor; the host is always the configured one.
     const incoming = new URL(request.url);
+    // workers.dev also answers plain http; sign-ins and files must only travel encrypted.
+    if (incoming.protocol === 'http:') {
+      incoming.protocol = 'https:';
+      return Response.redirect(incoming.href, 308);
+    }
     const target = new URL(env.TARGET_ORIGIN);
     target.pathname = incoming.pathname;
     target.search = incoming.search;

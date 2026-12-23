@@ -78,4 +78,16 @@ describe('forwarder', () => {
     expect(response.status).toBe(502);
     expect(await response.json()).toMatchObject({ error: { code: 'site_unreachable' } });
   });
+
+  it('sends plain http visitors to https without forwarding anything', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const response = await worker.fetch(
+      new Request('http://leaktrace.someone.workers.dev/reports/4?a=1'),
+      env,
+    );
+    expect(response.status).toBe(308);
+    expect(response.headers.get('location')).toBe(`${HOME}/reports/4?a=1`);
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
