@@ -340,6 +340,7 @@ function LicenseRow({
           <button
             type="button"
             className="secondary"
+            disabled={!license.claimedAt}
             onClick={() => setPanel(panel === 'report' ? 'none' : 'report')}
           >
             {reportId ? 'Add a sighting' : 'Report a leak'}
@@ -359,6 +360,13 @@ function LicenseRow({
             >
               Revoke
             </button>
+          )}
+          {!license.claimedAt && (
+            <span className="faint">
+              {license.status === 'Revoked'
+                ? `Revoked before ${license.label} claimed the copy, so it cannot be reported against them.`
+                : `A leak can be reported once ${license.label} signs for this copy. Until then nothing shows they received it.`}
+            </span>
           )}
         </div>
       )}
@@ -662,7 +670,7 @@ function PublicChecks({ session, datasetId }: { session: Session; datasetId: num
       <h2>Public leak checks of this dataset</h2>
       <p className="muted">
         Every public check of a file holding this dataset's rows or canaries is logged here. Many
-        checks with small edits can mean someone is probing for canaries: after 10 a day, public
+        checks with small edits can mean someone is probing for canaries: past a daily limit, public
         results for this dataset pause until the next day (UTC).
       </p>
       {error && <Notice tone="bad">{error}</Notice>}

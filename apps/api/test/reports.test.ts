@@ -21,6 +21,8 @@ async function setup() {
     await issueLicense(t, owner, datasetId, partnerKey.publicKey(), 10, 'Courier Co'),
     await issueLicense(t, owner, datasetId, Keypair.random().publicKey(), 11, 'Credit Bureau'),
   ];
+  // Both partners have signed for their copies, as every report needs.
+  for (const id of [10, 11]) t.chain.licenses.get(id)!.claimedAt = 1_766_000_000;
   const store = new EncryptedStore(t.blobs, t.config.dataKey);
   const copyOf = async (i: number) =>
     new TextDecoder().decode(await store.getBytes(`copies/${drafts[i]!.draftId}.csv`));
@@ -137,6 +139,23 @@ describe('report preparation', () => {
     const res = await prep(owner, 10, await copyOf(0));
     expect(res.status).toBe(200);
     expect(((await res.json()) as ReportPrep).revoked).toBe(true);
+  });
+
+  it('refuses, in plain words, when the partner never claimed the copy', async () => {
+    const { t, owner, copyOf, prep } = await setup();
+    const unclaimed = { ...t.chain.licenses.get(10)! };
+    delete unclaimed.claimedAt;
+    t.chain.licenses.set(10, unclaimed);
+    const res = await prep(owner, 10, await copyOf(0));
+    expect(res.status).toBe(409);
+    const text = await res.text();
+    expect(text).toContain('not_claimed');
+    expect(text).toContain('Courier Co has not claimed this copy yet');
+    expect(text).not.toContain('salt');
+
+    t.chain.licenses.set(10, { ...unclaimed, status: 'Revoked' });
+    const revoked = await (await prep(owner, 10, await copyOf(0))).text();
+    expect(revoked).toContain('never claimed this copy before the license was revoked');
   });
 
   it("refuses a file that holds none of the license's canaries", async () => {

@@ -9,6 +9,9 @@
  * sighting instead (add_sighting with the file's hash and source), so a re-saved copy of
  * a leak never becomes a second report.
  *
+ * The contract refuses a report on a copy the partner never claimed, so that is checked
+ * first and explained in plain words.
+ *
  * The salt goes public when the report is filed, as intended: anyone holding the leaked
  * file can then check the canary rows are in it. That exposes only this license's
  * canaries; every other license has its own salt. The salt is never sent to partners or
@@ -17,7 +20,7 @@
 import { CsvError, checkLeak, fileHash, parseCsv, toHex } from '@leaktrace/core';
 import type { Chain } from '../chain.js';
 import type { Repo } from '../data/repo.js';
-import { ApiError, badRequest, forbidden, notFound } from '../errors.js';
+import { ApiError, badRequest, conflict, forbidden, notFound } from '../errors.js';
 
 export const MAX_SOURCE_LENGTH = 200;
 export const MAX_NOTE_LENGTH = 280;
@@ -88,6 +91,14 @@ export class ReportService {
 
     const onChain = await this.chain.getLicense(licenseId);
     if (!onChain) throw notFound('not_on_chain', `License ${licenseId} is not on the ledger.`);
+    if (onChain.claimedAt === undefined) {
+      throw conflict(
+        'not_claimed',
+        onChain.status === 'Revoked'
+          ? `${record.label} never claimed this copy before the license was revoked, so it cannot be reported against them.`
+          : `${record.label} has not claimed this copy yet, so there is no proof they received it. A leak can be reported only after the partner signs for their copy.`,
+      );
+    }
     const dataset = await this.repo.getDataset(record.datasetId);
     const master = dataset && (await this.repo.getMaster(dataset.draftId));
     if (!dataset || !master)
