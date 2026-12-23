@@ -1,4 +1,5 @@
 import { Address, Hash, Notice, Spinner } from '../components/ui';
+import { VerifyReport } from '../components/VerifyReport';
 import { explorerLink } from '../config';
 import { bytesHex, reads } from '../lib/chain';
 import { formatTime, percent, plural } from '../lib/format';
@@ -24,8 +25,8 @@ export function ReportPage({ reportId }: { reportId: number }) {
         <h1>Leak report #{report.id}</h1>
         <p>
           Filed {formatTime(report.filed_at)} by the data owner. This record is permanent and
-          public; the contract accepted it only because the revealed canary digests reproduce the
-          commitment the partner's license carried before the copy was released.
+          public. The contract accepted it only because the partner had signed for this copy and the
+          revealed canary digests reproduce the commitment made before the copy was released.
         </p>
       </div>
 
@@ -114,21 +115,14 @@ export function ReportPage({ reportId }: { reportId: number }) {
         )}
       </div>
 
-      <div className="card">
-        <h2>Check it yourself</h2>
-        <p className="muted">
-          The report transaction reveals this license's salt and canary digests (a digest is the
-          SHA-256 of the salt followed by one canary row in canonical form). Anyone holding the
-          leaked file can hash its rows the same way and find the matching digests. Only this
-          license's canaries become known: every other license has its own salt.
-        </p>
-        <p>
-          <a href={explorerLink.contract()} target="_blank" rel="noreferrer">
-            Open the contract on stellar.expert
-          </a>{' '}
-          to see this report's transaction and the license it points to.
-        </p>
-      </div>
+      <VerifyReport report={report} />
+
+      <p className="muted">
+        <a href={explorerLink.contract()} target="_blank" rel="noreferrer">
+          Open the contract on stellar.expert
+        </a>{' '}
+        to see this report's transaction and the license it points to.
+      </p>
     </div>
   );
 }

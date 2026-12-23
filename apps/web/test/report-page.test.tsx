@@ -1,19 +1,41 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import {
+  canonicalRow,
+  commitCanaries,
+  newSalt,
+  writeCsv,
+  type PublicColumn,
+} from '@leaktrace/core';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../src/lib/api';
 import { reads, type Dataset, type License, type Report } from '../src/lib/chain';
 import { ReportPage } from '../src/pages/ReportPage';
 
 vi.mock('../src/lib/chain', () => ({
-  bytesHex: () => 'ab'.repeat(32),
+  bytesHex: (b: Uint8Array) => Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''),
   reads: { report: vi.fn(), response: vi.fn(), license: vi.fn(), dataset: vi.fn() },
 }));
+
+const columns: PublicColumn[] = [
+  { header: 'Name', kind: 'name' },
+  { header: 'Phone', kind: 'phone' },
+];
+const canaries = [1, 2, 3, 4, 5].map((i) => [`Canary Person${'abcde'[i - 1]}`, `0803 555 010${i}`]);
+const salt = newSalt();
+const { digests } = commitCanaries(
+  salt,
+  canaries.map((row) => canonicalRow(columns, row)),
+);
+const real = [6, 7, 8].map((i) => [`Real Person${'abcdefgh'[i - 1]}`, `0803 555 020${i}`]);
 
 const report = {
   id: 4,
   license_id: 9,
   matched_indices: [0, 1, 2],
   total: 5,
+  salt,
+  digests,
   confidence_bps: 9920,
   evidence_hash: new Uint8Array(32),
   source: '',
@@ -70,5 +92,43 @@ describe('Report page', () => {
     vi.mocked(reads.report).mockResolvedValue(undefined);
     render(<ReportPage reportId={4} />);
     expect(await screen.findByText(/is not on the ledger/)).toBeTruthy();
+  });
+
+  describe('Verify this yourself', () => {
+    const verify = async (rows: string[][]) => {
+      vi.spyOn(api, 'reportSchema').mockResolvedValue({ licenseId: 9, columns });
+      const leakCheck = vi.spyOn(api, 'leakCheck');
+      const { container } = render(<ReportPage reportId={4} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'Verify this yourself' }));
+      const bytes = new TextEncoder().encode(writeCsv(rows));
+      const file = new File([bytes], 'leak.csv');
+      Object.defineProperty(file, 'arrayBuffer', { value: async () => bytes.buffer });
+      fireEvent.change(container.querySelector('input[type=file]')!, { target: { files: [file] } });
+      await screen.findByText(/canary digests found in this file/);
+      // The verdict is worked out here: the file never goes to the service.
+      expect(leakCheck).not.toHaveBeenCalled();
+    };
+
+    it('confirms the claimed canaries against the digests on the ledger', async () => {
+      await verify([...real, ...canaries.slice(0, 3)].map(([name, phone]) => [phone!, name!]));
+      expect(screen.getByText(/^3 of 5 canary digests/)).toBeTruthy();
+      expect(screen.getByText(/Every one of them is confirmed/)).toBeTruthy();
+      expect(screen.getByText(/not the exact file the report names/)).toBeTruthy();
+    });
+
+    it('says which claimed canaries are not in the file', async () => {
+      await verify([...real, canaries[0]!]);
+      expect(screen.getByText(/^1 of 5 canary digests/)).toBeTruthy();
+      expect(screen.getByText(/Not confirmed from this file: 2, 3/)).toBeTruthy();
+    });
+
+    it('confirms nothing from an unrelated file or one with a deleted column', async () => {
+      await verify(real);
+      expect(screen.getByText(/^0 of 5 canary digests/)).toBeTruthy();
+      expect(screen.getByText(/None could be confirmed/)).toBeTruthy();
+      cleanup();
+      await verify(canaries.map(([name]) => [name!]));
+      expect(screen.getByText(/fewer columns than the original/)).toBeTruthy();
+    });
   });
 });

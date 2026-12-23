@@ -22,16 +22,18 @@ To go through it as an owner, connect a testnet wallet that can sign messages (V
 2. **License.** For each partner the service makes five canary rows in the style of the data and hides them in that partner's copy. The owner's wallet signs a license holding a salted commitment to those rows.
 3. **Claim.** The partner's wallet signs for the exact hash of their copy, then downloads it.
 4. **Check.** Anyone can upload a suspicious CSV. Values are normalized before matching, so renamed, reordered or reformatted columns do not hide the canaries.
-5. **Report.** The owner files the proof. The contract recomputes the commitment from the revealed salt and digests and refuses the report if they differ. A license has one report; later copies of the leak are added to it as sightings.
+5. **Report.** The owner files the proof. The contract refuses it if the partner never claimed the copy, or if the commitment recomputed from the revealed salt and digests differs. A license has one report; later copies of the leak are added to it as sightings.
 6. **Respond.** The accused partner, and only that partner, can post one public response.
 
-A license can be revoked, which stops downloads. A revoked license can still be reported, because leaks are often found long after a contract ends.
+A license can be revoked, which stops downloads. A license revoked after its copy was claimed can still be reported, because leaks are often found long after a contract ends. A copy that was never claimed cannot be reported: nothing shows the partner received it.
 
 ### What a report proves, and what it does not
 
-- Filing a report reveals the license's salt and canary digests. Anyone who has the leaked file can hash its rows with the salt and find the matching digests.
+- Filing a report stores the license's salt and canary digests in it, permanently. `get_report` returns them.
+- Anyone who has the leaked file can check it with **Verify this yourself** on the report page. The browser hashes the file's rows with that salt and looks for those digests, both read from the ledger. The file is not uploaded. The service supplies only the original's column names, order and types; a wrong answer there could hide a match but not create one.
+- A digest covers a whole row, so that check misses a canary with a changed value and finds nothing in a file with a deleted column. The leak check can still trace such files.
 - Only the reported license's canaries become known. Every other license has its own salt.
-- The contract proves the canaries were committed to that partner before the copy was released, and that the owner did not swap them afterwards. It cannot see the leaked file, so the number of canaries found can be checked by anyone holding the file, not by the contract.
+- The contract proves the partner signed for the copy, that the canaries were committed to that partner before the copy was released, and that the owner did not swap them afterwards. It cannot see the leaked file, so the number of canaries found can be checked by anyone holding the file, not by the contract.
 - The report shows whose copy leaked. It does not show who took it from that partner.
 - The owner's service makes the copies, so it knows the canaries. The partner's signed claim records which copy they received.
 

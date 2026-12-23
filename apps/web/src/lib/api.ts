@@ -2,6 +2,7 @@
  * Typed client for the LeakTrace API. Shapes mirror apps/api/src/services; the API is the
  * source of truth, so keep these in step with it.
  */
+import type { PublicColumn } from '@leaktrace/core';
 import { config } from '../config';
 
 export type ColumnKind =
@@ -249,5 +250,10 @@ export const api = {
   },
 
   // Public
+  /** Column names and kinds behind a reported license's digests. Never any value. */
+  reportSchema: (licenseId: number) =>
+    json<{ licenseId: number; columns: PublicColumn[] }>(
+      `/api/reported-licenses/${licenseId}/schema`,
+    ),
   leakCheck: (file: File) => json<PublicLeakCheck>('/api/leak-check', { form: upload({ file }) }),
 };
