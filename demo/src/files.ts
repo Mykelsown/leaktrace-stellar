@@ -172,15 +172,23 @@ const reformatPhone = (phone: string) =>
  * The sample leak, as someone hiding its origin might post it: no header, columns
  * reordered, names in capitals, phones reformatted, 30% of applicants and one canary gone,
  * and rows from an unrelated list mixed in. Same copy in, same file out.
+ *
+ * Canaries are drawn at random from the same names, so one can share a name or phone with
+ * someone on the unrelated list. That person is left out, or they could pass for the canary
+ * that is gone.
  */
 export function sampleLeak(copyCsv: string, masterCsv: string): string {
   const rng = seededRandom(41);
   const canaries = canariesIn(copyCsv, masterCsv);
+  const taken = new Set(canaries.flatMap(([name, phone]) => [name, phone]));
+  const strangers = loanRows(STRANGERS, 77).filter(
+    ([name, phone]) => !taken.has(name) && !taken.has(phone),
+  );
   const applicants = shuffle(rng, parseCsv(masterCsv).slice(1));
   const rows = shuffle(rng, [
     ...applicants.slice(0, Math.round(applicants.length * 0.7)),
     ...canaries.slice(1),
-    ...loanRows(STRANGERS, 77),
+    ...strangers,
   ]);
   return writeCsv(
     rows.map(([name, phone, email, city, applied, employment, purpose, amount]) => [

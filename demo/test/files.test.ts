@@ -6,6 +6,7 @@ import {
   profileDataset,
   schemaOf,
   verifyReport,
+  writeCsv,
   type Row,
 } from '@leaktrace/core';
 import { describe, expect, it } from 'vitest';
@@ -77,6 +78,22 @@ describe('demo files', () => {
       const c = copyOf(parseCsv(csv()));
       expect(canariesIn(c.csv, csv()).map(String).sort()).toEqual(c.canaries.map(String).sort());
     }
+  });
+
+  it('mixes nobody into the sample leak who looks like a canary', () => {
+    const { csv } = copy();
+    const mine = new Set(parseCsv(csv).map((r) => r[2]));
+    const [email, , name, , purpose, city, employment] = parseCsv(sampleLeak(csv, master)).find(
+      (r) => !mine.has(r[0]),
+    )!;
+    // A canary that happens to share a stranger's name, email, city, job and loan purpose. It is
+    // the first one, which the leak drops, so nothing in the leak may look like it.
+    const [first, last] = name!.split(' ').map((w) => w[0]! + w.slice(1).toLowerCase());
+    const twin = [`${first} ${last}`, '07700 900000', email!, city!, '2026-01-02', employment!];
+    const [header, ...body] = parseCsv(csv);
+    const unlucky = writeCsv([header!, [...twin, purpose!, '1234'], ...body]);
+    expect(canariesIn(unlucky, master)[0]).toContain(email);
+    expect(parseCsv(sampleLeak(unlucky, master)).map((r) => r[0])).not.toContain(email);
   });
 
   it('traces both leaks to the right partner only, whatever canaries were drawn', () => {
