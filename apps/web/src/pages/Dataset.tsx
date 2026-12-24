@@ -61,7 +61,7 @@ function DatasetView({ session, datasetId }: { session: Session; datasetId: numb
   return (
     <div className="stack">
       <div className="page-head">
-        <Art name="register" size={148} />
+        <Art name="register" size={230} />
         <h1>
           {dataset.name} <Num of="dataset" id={datasetId} />
         </h1>

@@ -25,7 +25,7 @@ export function Partner() {
   return (
     <div className="stack">
       <div className="page-head">
-        <Art name="partner" size={148} />
+        <Art name="partner" size={230} />
         <h1>Partner</h1>
         <p>
           Get the copies licensed to your wallet. You sign a claim on the ledger first, bound to the

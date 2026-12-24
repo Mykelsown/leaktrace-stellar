@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import cages from '../assets/cages.webp';
+import heroStill from '../assets/hero-still.webp';
 import hero from '../assets/hero.webp';
 import trace from '../assets/trace.webp';
 import { Art } from '../components/Art';
@@ -111,17 +112,20 @@ export function Home() {
             </Link>
           </div>
         </div>
-        <img
-          className="hero-art"
-          src={hero}
-          alt="A canary perched beside an open brass cage, on two leather ledgers"
-          width={960}
-          height={1244}
-          fetchPriority="high"
-        />
+        {/* The canary looks round now and then, unless the person asks for less motion. */}
+        <picture>
+          <source srcSet={heroStill} media="(prefers-reduced-motion: reduce)" />
+          <img
+            src={hero}
+            alt="A canary perched beside an open brass cage, on two leather ledgers"
+            width={960}
+            height={1244}
+            fetchPriority="high"
+          />
+        </picture>
       </section>
 
-      <section className="card ledger" aria-label="Live on the ledger">
+      <section className="card framed ledger" aria-label="Live on the ledger">
         <div className="counts">
           {(['datasets', 'licenses', 'reports'] as const).map((key) => (
             <div key={key}>
@@ -157,14 +161,14 @@ export function Home() {
         </div>
       </section>
 
-      <section>
+      <section className="band">
         <h2 className="section-title">How it works</h2>
-        <ol className="grid four steps">
+        <ol className="steps">
           {STEPS.map((s) => (
-            <li className="card" key={s.title}>
-              <Art name={s.art} size={140} />
+            <li key={s.title}>
+              <Art name={s.art} size={200} />
               <h3>{s.title}</h3>
-              <p className="muted">{s.text}</p>
+              <p>{s.text}</p>
             </li>
           ))}
         </ol>
@@ -197,7 +201,7 @@ export function Home() {
         </div>
       </section>
 
-      <section className="card deep proof">
+      <section className="card deep framed proof">
         <div>
           <h2 className="section-title">The trick already works. The record did not.</h2>
           <p>
@@ -206,7 +210,7 @@ export function Home() {
             agency's own files, so the accused side could dispute it. LeakTrace puts that record on
             a public ledger before release.
           </p>
-          <Link to="/check" className="button canary">
+          <Link to="/check" className="button">
             Trace the sample leak
           </Link>
         </div>

@@ -33,7 +33,7 @@ export function ReportPage({ reportId }: { reportId: number }) {
   return (
     <div className="stack">
       <div className="page-head">
-        <Art name="prove" size={148} />
+        <Art name="prove" size={230} />
         <h1>
           Leak report{dataset.data ? `: ${dataset.data.name}` : ''}{' '}
           <Num of="report" id={report.id} />
@@ -46,7 +46,7 @@ export function ReportPage({ reportId }: { reportId: number }) {
       </div>
 
       <div className="grid two">
-        <div className="card verdict">
+        <div className="card framed verdict">
           <h2>What was found</h2>
           <div className="stat">
             {matched} of {report.total}

@@ -1,31 +1,29 @@
 /*
- * Two main colours: lagoon teal for text, structure and actions, canary yellow for the one
- * thing that is marked. Mist is the third, for borders and quiet fills. Errors use the
- * darkest teal instead of a new colour.
+ * Two main colours: bottle green for the ground and canary gold for actions and for the one
+ * thing that is marked. Ivory is the third, for text, borders and errors. Every surface is one
+ * flat, opaque colour: no gradients, no blur, no shine.
  */
 :root {
-  --ink: #0b3338;
-  --ink-soft: #284a4e;
-  --ink-faint: #335457;
-  --lagoon: #12595e;
-  --lagoon-deep: #0c4247;
-  --canary: #f8bb3a;
-  --canary-soft: #fdebc2;
-  --mist: #bcd9d7;
-  --mist-soft: #dfeeed;
-  --glass: linear-gradient(140deg, rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.5));
-  --glass-strong: rgb(255 255 255 / 0.72);
-  --radius: 26px;
-  --radius-small: 14px;
-  --rim:
-    inset 0 1px 0 rgb(255 255 255 / 0.95), inset 1px 0 0 rgb(255 255 255 / 0.6),
-    inset 0 -14px 24px -18px rgb(18 89 94 / 0.28);
-  --shadow: 0 22px 44px -26px rgb(11 51 56 / 0.45), 0 2px 6px rgb(11 51 56 / 0.05);
+  --ivory: #f4ead3;
+  --ivory-soft: #ccd6ca;
+  --ivory-faint: #b3c5bc;
+  --green: #113c3a;
+  --green-deep: #0b2b2a;
+  --green-line: #3f716b;
+  --gold: #e0a125;
+  --gold-dark: #b57a10;
+  --gold-faded: #a8862c;
+  --ink: #08211f;
+  --panel: #1f4f4b;
+  --tray: #153f3c;
+  --line: #4f7068;
+  --radius: 24px;
+  --radius-small: 12px;
   --display: 'Funnel Display Variable', 'Trebuchet MS', sans-serif;
   --mono: 'Fragment Mono', ui-monospace, Menlo, Consolas, monospace;
   font-family: 'Funnel Sans Variable', 'Trebuchet MS', sans-serif;
-  color: var(--ink);
-  background: #d9ebe9;
+  color: var(--ivory);
+  background: var(--green);
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -37,6 +35,7 @@
 body {
   margin: 0;
   min-height: 100vh;
+  overflow-x: clip;
   display: flex;
   flex-direction: column;
 }
@@ -45,17 +44,8 @@ body {
   display: contents;
 }
 
-/* The still water behind the glass. A fixed layer, so scrolling never repaints it. */
-body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: url('./assets/waves.webp') center / cover;
-}
-
 a {
-  color: var(--lagoon);
+  color: inherit;
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
 }
@@ -106,9 +96,9 @@ code,
 }
 
 .art {
-  object-fit: contain;
   display: block;
-  filter: drop-shadow(0 14px 14px rgb(11 51 56 / 0.2));
+  object-fit: contain;
+  object-position: bottom;
 }
 
 /* Layout */
@@ -127,11 +117,8 @@ code,
   gap: 0.4rem 1.25rem;
   padding: 0.5rem 0.6rem 0.5rem 1.1rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.75);
-  background: linear-gradient(180deg, rgb(250 254 253 / 0.97), rgb(236 246 245 / 0.93));
-  box-shadow: var(--rim), var(--shadow);
-  -webkit-backdrop-filter: blur(16px) saturate(1.6);
-  backdrop-filter: blur(16px) saturate(1.6);
+  border: 1px solid var(--line);
+  background: var(--green-deep);
 }
 
 .logo {
@@ -142,7 +129,7 @@ code,
   font-weight: 700;
   font-size: 1.3rem;
   letter-spacing: -0.02em;
-  color: var(--ink);
+  color: var(--ivory);
   text-decoration: none;
 }
 
@@ -157,7 +144,7 @@ code,
 }
 
 .nav a {
-  color: var(--ink-soft);
+  color: var(--ivory-soft);
   text-decoration: none;
   white-space: nowrap;
   padding: 0.42rem 0.85rem;
@@ -169,23 +156,21 @@ code,
 }
 
 .nav a:hover {
-  color: var(--ink);
-  background: rgb(255 255 255 / 0.55);
+  color: var(--ivory);
+  background: var(--ink);
 }
 
 .nav a[aria-current='page'] {
-  color: var(--ink);
-  background: var(--glass-strong);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 3px 10px -4px rgb(11 51 56 / 0.35);
+  color: var(--ivory);
+  background: #2f5752;
 }
 
 .network-pill {
   font-size: 0.8rem;
   padding: 0.2rem 0.65rem;
   border-radius: 999px;
-  background: var(--canary-soft);
+  border: 1px solid var(--gold);
+  color: var(--gold);
   font-weight: 600;
 }
 
@@ -203,7 +188,8 @@ main {
 }
 
 footer {
-  color: var(--ink-faint);
+  background: var(--green-deep);
+  color: var(--ivory-faint);
   font-size: 0.9rem;
 }
 
@@ -220,9 +206,9 @@ footer .inner {
 .page-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-content: center;
+  grid-template-rows: 1fr auto;
   column-gap: 2.5rem;
-  margin-bottom: 2rem;
+  min-height: 16rem;
 }
 
 .page-head > * {
@@ -231,17 +217,24 @@ footer .inner {
 
 .page-head .art {
   grid-column: 2;
-  grid-row: 1 / span 3;
-  align-self: center;
-  animation: float 7s ease-in-out infinite;
+  grid-row: 1 / span 2;
+  align-self: end;
+  margin-right: 1.5rem;
+  animation: settle 0.7s cubic-bezier(0.3, 0.7, 0.3, 1);
 }
 
 .page-head h1 {
   align-self: end;
 }
 
+/* The object stands on the first panel. */
+.stack > .page-head + * {
+  margin-top: 0;
+}
+
 .page-head p {
-  color: var(--ink-soft);
+  padding-bottom: 1.5rem;
+  color: var(--ivory-soft);
   font-size: 1.08rem;
   max-width: 44rem;
   overflow-wrap: anywhere;
@@ -254,10 +247,6 @@ footer .inner {
 
 .grid.two {
   grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
-}
-
-.grid.four {
-  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
 }
 
 .stack > * + * {
@@ -279,51 +268,66 @@ footer .inner {
 
 .card {
   position: relative;
-  background: var(--glass);
-  border: 1px solid rgb(255 255 255 / 0.8);
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 1.6rem;
-  box-shadow: var(--rim), var(--shadow);
-  -webkit-backdrop-filter: blur(14px) saturate(1.4);
-  backdrop-filter: blur(14px) saturate(1.4);
 }
 
 .card > p {
   max-width: 50rem;
 }
 
-/* A card inside a card: a quieter tray, with no second blur. */
+/* A card inside a card: a quieter tray. */
 .card.flat {
-  background: rgb(255 255 255 / 0.5);
-  border-color: var(--mist);
-  border-radius: 18px;
+  background: var(--tray);
+  border-radius: 16px;
   padding: 1.15rem;
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
-.card.deep,
+.card.deep {
+  background: var(--green-deep);
+}
+
+/* The answer: the only panel in solid gold. */
 .card.verdict {
-  color: #fff;
-  background: linear-gradient(145deg, rgb(24 110 115 / 0.94), rgb(11 62 67 / 0.97));
-  border-color: rgb(255 255 255 / 0.28);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.4),
-    inset 0 -18px 30px -20px rgb(0 0 0 / 0.35),
-    var(--shadow);
+  color: var(--ink);
+  background: var(--gold);
+  border-color: var(--gold);
 }
 
-.verdict :is(.muted, .faint, .num, a, th) {
-  color: #cfe5e3;
-}
-
-.verdict .stat {
-  color: var(--canary);
+.verdict :is(.muted, .faint, .num, .stat, a, th) {
+  color: var(--ink);
 }
 
 .verdict :is(th, td) {
-  border-color: rgb(255 255 255 / 0.18);
+  border-color: var(--gold-dark);
+}
+
+/* Gilt tooling, as on the cover of the ledger. */
+.framed {
+  padding: 2.2rem;
+}
+
+.framed::before {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 40px solid transparent;
+  border-image: url('./assets/frame-gold.svg') 40 / 40px stretch;
+  pointer-events: none;
+}
+
+.framed.verdict::before {
+  border-image-source: url('./assets/frame-ink.svg');
+}
+
+.framed > * {
+  position: relative;
+}
+
+.verdict h2 {
+  font-size: 1.8rem;
 }
 
 .score {
@@ -331,17 +335,17 @@ footer .inner {
 }
 
 .divided {
-  border-top: 1px solid var(--mist);
+  border-top: 1px solid var(--line);
   padding-top: 1.1rem;
 }
 
 .muted {
-  color: var(--ink-soft);
+  color: var(--ivory-soft);
 }
 
 .faint,
 .num {
-  color: var(--ink-faint);
+  color: var(--ivory-faint);
   font-size: 0.9rem;
 }
 
@@ -358,7 +362,7 @@ footer .inner {
   line-height: 1.1;
   font-weight: 700;
   letter-spacing: -0.03em;
-  color: var(--lagoon);
+  color: var(--ivory);
 }
 
 blockquote {
@@ -370,38 +374,33 @@ blockquote {
 
 .gate {
   display: grid;
-  justify-items: start;
-  max-width: 600px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2.5rem;
+  padding: 2.6rem 3rem;
 }
 
 /* Notices */
 
 .notice {
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 0.9rem 1.15rem;
-  border: 1px solid var(--mist);
-  background: rgb(255 255 255 / 0.62);
+  border: 1px solid var(--green-line);
+  background: var(--green-deep);
 }
 
-.notice.good {
-  background: var(--mist-soft);
-  border-color: #8fc0bd;
-}
-
-.notice.warn,
-.wallet-wait {
-  background: var(--canary-soft);
-  border-color: var(--canary);
+.notice.warn {
+  border-color: var(--gold);
 }
 
 .notice.bad {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: #fff;
+  background: var(--ivory);
+  border-color: var(--ivory);
+  color: var(--ink);
 }
 
-.notice.bad a {
-  color: var(--canary);
+.verdict .notice {
+  color: var(--ivory);
 }
 
 .wallet-wait {
@@ -417,8 +416,8 @@ blockquote {
   gap: 1rem;
   padding: 0.9rem 1rem 0.9rem 1.3rem;
   border-radius: var(--radius);
-  border: 1px solid var(--canary);
-  box-shadow: var(--shadow);
+  border: 1px solid var(--gold);
+  background: var(--green-deep);
 }
 
 .badge {
@@ -427,37 +426,37 @@ blockquote {
   font-weight: 600;
   padding: 0.18rem 0.7rem;
   border-radius: 999px;
-  background: var(--mist-soft);
-  color: var(--lagoon-deep);
+  border: 1px solid var(--line);
+  color: var(--ivory-soft);
   white-space: nowrap;
 }
 
 .badge.good {
-  background: var(--lagoon);
+  background: var(--green-line);
+  border-color: var(--green-line);
   color: #fff;
 }
 
 .badge.warn {
-  background: var(--canary);
-  color: var(--ink);
+  border-color: var(--gold);
+  color: var(--gold);
 }
 
 .badge.bad {
-  background: var(--ink);
-  color: #fff;
+  background: var(--ivory);
+  border-color: var(--ivory);
+  color: var(--ink);
 }
 
 /* Controls */
 
 button,
 .button {
-  position: relative;
-  overflow: hidden;
   font: inherit;
   font-weight: 600;
-  border: 1px solid var(--lagoon-deep);
-  background: linear-gradient(180deg, #1b7277, var(--lagoon-deep));
-  color: #fff;
+  border: 1px solid var(--gold);
+  background: var(--gold);
+  color: var(--ink);
   padding: 0.62rem 1.25rem;
   border-radius: 999px;
   cursor: pointer;
@@ -466,70 +465,63 @@ button,
   align-items: center;
   gap: 0.45rem;
   white-space: nowrap;
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.45),
-    0 10px 20px -12px rgb(11 51 56 / 0.7);
   transition:
-    transform 0.2s,
-    box-shadow 0.2s;
+    background-color 0.4s ease,
+    border-color 0.4s ease,
+    color 0.4s ease;
 }
 
-/* Light passing over the glass. */
-button::after,
-.button::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.45), transparent 65%);
-  transform: translateX(-110%);
-  pointer-events: none;
-}
-
+/* On hover the colour simply fades. No light, no movement. */
 button:hover:not(:disabled),
 .button:hover {
-  transform: translateY(-1px);
-}
-
-button:hover:not(:disabled)::after,
-.button:hover::after {
-  transform: translateX(110%);
-  transition: transform 0.65s ease;
+  background: var(--gold-faded);
+  border-color: var(--gold-faded);
 }
 
 button:active:not(:disabled),
 .button:active {
-  transform: none;
+  background: #8c7026;
+  border-color: #8c7026;
 }
 
 button.secondary,
 .button.secondary {
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.9), rgb(255 255 255 / 0.5));
-  border-color: #8fbab8;
-  color: var(--lagoon-deep);
-  box-shadow:
-    inset 0 1px 0 #fff,
-    0 10px 20px -14px rgb(11 51 56 / 0.6);
+  background: transparent;
+  border-color: #8fa89f;
+  color: var(--ivory);
 }
 
-button.danger,
-.button.canary {
-  background: linear-gradient(180deg, #fdd06c, var(--canary));
-  border-color: #dfa021;
-  color: var(--ink);
+button.secondary:hover:not(:disabled),
+.button.secondary:hover {
+  background: var(--green-deep);
+  border-color: var(--line);
+  color: var(--ivory-faint);
+}
+
+button.danger {
+  background: transparent;
+  color: var(--gold);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--green-deep);
+  color: var(--gold-faded);
 }
 
 button:disabled {
-  opacity: 0.55;
+  background: transparent;
+  border-color: var(--line);
+  color: #9fb5ac;
   cursor: not-allowed;
 }
 
 :is(button, .button, a, input, textarea, summary, .dropzone):focus-visible {
-  outline: 3px solid var(--lagoon);
+  outline: 3px solid var(--ivory);
   outline-offset: 3px;
 }
 
-:is(.deep, .verdict, .notice.bad) :focus-visible {
-  outline-color: var(--canary);
+:is(.verdict, .notice.bad) :focus-visible {
+  outline-color: var(--ink);
 }
 
 label {
@@ -544,13 +536,13 @@ textarea {
   color: inherit;
   width: 100%;
   padding: 0.65rem 0.9rem;
-  border: 1px solid #7fa9a8;
+  border: 1px solid #7f9f97;
   border-radius: var(--radius-small);
-  background: rgb(255 255 255 / 0.85);
+  background: var(--green-deep);
 }
 
 ::placeholder {
-  color: #5b7c7e;
+  color: #8fa89f;
 }
 
 textarea {
@@ -568,16 +560,16 @@ textarea {
 
 .hint {
   font-size: 0.88rem;
-  color: var(--ink-faint);
+  color: var(--ivory-faint);
   margin-top: 0.3rem;
 }
 
 .dropzone {
-  border: 2px dashed #7fb0ae;
+  border: 2px dashed #7f9f97;
   border-radius: 20px;
   padding: 2.2rem 1.25rem;
   text-align: center;
-  background: rgb(255 255 255 / 0.42);
+  background: var(--tray);
   cursor: pointer;
   overflow-wrap: anywhere;
   transition:
@@ -586,12 +578,13 @@ textarea {
 }
 
 .dropzone:hover {
-  background: rgb(255 255 255 / 0.7);
+  background: var(--green-deep);
+  border-color: var(--gold);
 }
 
 .dropzone.active {
-  border-color: var(--canary);
-  background: var(--canary-soft);
+  border-color: var(--gold);
+  background: var(--ink);
 }
 
 .dropzone input {
@@ -614,7 +607,7 @@ th,
 td {
   text-align: left;
   padding: 0.75rem 1rem 0.75rem 0;
-  border-bottom: 1px solid var(--mist);
+  border-bottom: 1px solid var(--line);
   vertical-align: middle;
   font-variant-numeric: tabular-nums;
 }
@@ -625,7 +618,7 @@ tbody tr:last-child td {
 
 th {
   font-size: 0.9rem;
-  color: var(--ink-faint);
+  color: var(--ivory-faint);
   font-weight: 600;
 }
 
@@ -639,49 +632,56 @@ th {
   margin-top: 6rem;
 }
 
-.home > .ledger {
-  margin-top: 2.5rem;
-}
-
 .section-title {
-  font-size: clamp(1.9rem, 3.6vw, 2.7rem);
+  font-size: clamp(2rem, 4vw, 3rem);
+  letter-spacing: -0.025em;
   margin-bottom: 1.75rem;
 }
 
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  align-items: center;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: end;
   gap: 2rem;
 }
 
+.hero > div {
+  align-self: center;
+  padding-bottom: 2rem;
+}
+
 .hero h1 {
-  font-size: clamp(2.6rem, 5.4vw, 4.3rem);
-  line-height: 1.04;
+  font-size: clamp(2.6rem, 5.4vw, 4.5rem);
+  line-height: 1.03;
   letter-spacing: -0.03em;
 }
 
-/* The canary row, in type. */
 mark {
-  color: inherit;
-  background: linear-gradient(100deg, #fcd074, var(--canary)) no-repeat 0 78% / 100% 0.42em;
-  border-radius: 0.2em;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
+  color: var(--gold);
+  background: none;
 }
 
 .hero p {
   font-size: 1.18rem;
-  color: var(--ink-soft);
+  color: var(--ivory-soft);
   max-width: 36rem;
   margin: 1.25rem 0 1.75rem;
 }
 
-.hero-art {
-  width: 100%;
+.hero .row {
+  gap: 0.6rem;
+}
+
+.hero img {
+  display: block;
+  width: min(100%, 480px);
   height: auto;
-  filter: drop-shadow(0 34px 28px rgb(11 51 56 / 0.24));
-  animation: float 8s ease-in-out infinite;
+  margin: 0 0.5rem -12px auto;
+}
+
+/* The books stand on this panel. */
+.home > .ledger {
+  margin-top: 0;
 }
 
 .ledger {
@@ -689,7 +689,7 @@ mark {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 1.5rem 3rem;
-  padding: 1.8rem 2.2rem;
+  padding: 2.4rem 3rem;
 }
 
 .counts {
@@ -698,81 +698,123 @@ mark {
 }
 
 .latest {
-  border-left: 1px solid var(--mist);
+  border-left: 1px solid var(--line);
   padding-left: 3rem;
 }
 
+/* A band of one colour across the whole window. */
+.band {
+  padding: 5rem 0;
+  background: var(--green-deep);
+  box-shadow: 0 0 0 100vmax var(--green-deep);
+  clip-path: inset(0 -100vmax);
+}
+
+/* Four objects on one brass shelf. */
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.grid.steps {
+  display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  row-gap: 3rem;
 }
 
 .steps .art {
-  margin: -0.5rem 0 1rem -0.4rem;
-  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1.3);
+  height: 200px;
+  width: auto;
+  max-width: calc(100% - 1.5rem);
+  margin-left: 0.75rem;
+  object-position: left bottom;
+  transition: transform 0.4s ease;
 }
 
-.steps .card:hover .art {
-  transform: translateY(-6px) rotate(-4deg) scale(1.04);
+.steps li:hover .art {
+  transform: translateY(-6px);
 }
 
+.steps h3 {
+  border-top: 5px solid var(--gold);
+  padding-top: 1.4rem;
+  font-size: 1.5rem;
+}
+
+.steps p {
+  padding-right: 2rem;
+  color: var(--ivory-soft);
+}
+
+/* The rail runs from one edge of the window to the other. */
 .cages {
   display: block;
-  width: 100%;
+  width: 100vw;
+  max-width: none;
   height: auto;
-  filter: drop-shadow(0 22px 18px rgb(11 51 56 / 0.2));
+  margin-left: calc(50% - 50vw);
 }
 
 .why {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 1rem 3rem;
-  margin-top: 2.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr);
+  gap: 1rem 3.5rem;
+  margin-top: 4rem;
 }
 
+/* Read like the lines of a ledger. */
 .facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
-  gap: 1.75rem 2.5rem;
   margin: 0;
 }
 
+.facts > div {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 1.5rem;
+  padding: 1.15rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.facts > div:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
 .facts dd {
-  margin: 0.3rem 0 0;
-  color: var(--ink-soft);
+  margin: 0;
+  color: var(--ivory-soft);
 }
 
 .proof {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   align-items: center;
-  gap: 2.5rem;
-  padding: 3rem;
+  gap: 2rem;
+  padding: 3.5rem;
+}
+
+.proof h2 {
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
 }
 
 .proof p {
   font-size: 1.1rem;
-  color: #dcecea;
+  color: var(--ivory-soft);
   max-width: 34rem;
   margin-bottom: 1.6rem;
 }
 
+/* The open ledger is bigger than its panel. */
 .proof img {
-  width: 100%;
+  display: block;
+  width: calc(100% + 5rem);
   height: auto;
+  margin: -6rem -5rem -2rem 0;
 }
 
 .meter {
   height: 12px;
   margin: 0.25rem 0 1rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.2);
-  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.25);
+  background: var(--gold-dark);
   overflow: hidden;
 }
 
@@ -780,7 +822,7 @@ mark {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(180deg, #fdd787, var(--canary));
+  background: var(--ink);
   transform-origin: left;
   animation: fill 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
@@ -802,9 +844,10 @@ mark {
   }
 }
 
-@keyframes float {
-  50% {
-    transform: translateY(-10px) rotate(0.8deg);
+@keyframes settle {
+  from {
+    transform: translateY(-18px);
+    opacity: 0;
   }
 }
 
@@ -820,8 +863,8 @@ mark {
   }
 }
 
-@media (max-width: 1040px) {
-  .grid.steps {
+@media (max-width: 760px) {
+  .steps {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -858,27 +901,43 @@ mark {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hero-art {
-    max-width: 380px;
-    margin: 0 auto;
+  .hero img {
+    width: min(82%, 380px);
+    margin: 0 auto -10px;
+  }
+
+  .cages {
+    height: 260px;
+    object-fit: cover;
+    object-position: 74% 50%;
+  }
+
+  .why {
+    margin-top: 2.5rem;
   }
 
   .latest {
     border-left: 0;
-    border-top: 1px solid var(--mist);
-    padding: 1.4rem 0 0;
+    border-top: 1px solid var(--line);
+    padding: 1.6rem 0 0;
   }
 
   .home > section + section {
     margin-top: 4rem;
   }
 
-  .home > .ledger {
-    margin-top: 2rem;
+  .band {
+    padding: 3.5rem 0;
   }
 
+  .ledger,
   .proof {
-    padding: 1.75rem;
+    padding: 2.2rem;
+  }
+
+  .proof img {
+    width: 100%;
+    margin: 0;
   }
 }
 
@@ -903,18 +962,48 @@ mark {
 
   .page-head {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    min-height: 0;
+    margin-bottom: 1.75rem;
+  }
+
+  .page-head p {
+    padding-bottom: 0;
   }
 
   .page-head .art {
     grid-column: 1;
     grid-row: auto;
-    width: 104px;
-    height: 104px;
-    margin-bottom: 0.75rem;
+    width: auto;
+    height: 132px;
+    justify-self: start;
+    margin: 0 0 0.75rem;
   }
 
-  .grid.steps {
+  .steps {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .steps .art {
+    height: 170px;
+  }
+
+  .steps p {
+    padding-right: 0;
+  }
+
+  .facts > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .framed,
+  .gate {
+    padding: 2.3rem 1.8rem;
+  }
+
+  .gate {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
   }
 
   .counts {
@@ -937,16 +1026,6 @@ mark {
 
   .spinner {
     animation: spin 2s linear infinite !important;
-  }
-}
-
-/* Without blur, or when the person asks for less see-through, the glass turns solid. */
-@media (prefers-reduced-transparency: reduce) {
-  .topbar-inner,
-  .card:not(.deep, .verdict) {
-    background: #f4faf9;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 

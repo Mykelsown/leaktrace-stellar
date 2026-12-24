@@ -29,7 +29,7 @@ export function Activity() {
   return (
     <div className="stack">
       <div className="page-head">
-        <Art name="activity" size={148} />
+        <Art name="activity" size={230} />
         <h1>Activity</h1>
         <p>
           Every write to the LeakTrace contract emits an event. These are the recent ones, read

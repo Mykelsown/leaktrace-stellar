@@ -15,7 +15,7 @@ export function Owner() {
   return (
     <div className="stack">
       <div className="page-head">
-        <Art name="owner" size={148} />
+        <Art name="owner" size={230} />
         <h1>Data owner</h1>
         <p>
           Register a dataset, then license a canary-marked copy to each partner. Only the file's
