@@ -163,17 +163,17 @@ function CheckResult({ result }: { result: PublicLeakCheck }) {
                 <tbody>
                   {m.mapping.map((c) => (
                     <tr key={c.leakedColumn}>
-                      <td>
+                      <td data-label="Leaked column">
                         {c.leakedHeader ? (
                           <code>{c.leakedHeader}</code>
                         ) : (
                           `Column ${c.leakedColumn + 1}`
                         )}
                       </td>
-                      <td>
+                      <td data-label="Matched to">
                         <code>{c.masterHeader}</code>
                       </td>
-                      <td>{KIND_LABEL[c.kind] ?? c.kind}</td>
+                      <td data-label="Kind">{KIND_LABEL[c.kind] ?? c.kind}</td>
                     </tr>
                   ))}
                 </tbody>

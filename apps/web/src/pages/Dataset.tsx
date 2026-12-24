@@ -443,8 +443,8 @@ function Downloads({ session, licenseId }: { session: Session; licenseId: number
         <tbody>
           {log.map((d, i) => (
             <tr key={i}>
-              <td>{formatTime(d.at)}</td>
-              <td>
+              <td data-label="When">{formatTime(d.at)}</td>
+              <td data-label="Wallet">
                 <Address value={d.wallet} />
               </td>
             </tr>
@@ -694,12 +694,12 @@ function PublicChecks({ session, datasetId }: { session: Session; datasetId: num
             <tbody>
               {log.map((c, i) => (
                 <tr key={i}>
-                  <td>{formatTime(c.at)}</td>
-                  <td>
+                  <td data-label="When">{formatTime(c.at)}</td>
+                  <td data-label="File hash">
                     <Hash value={c.fileHash} />
                   </td>
-                  <td>{c.dataRows}</td>
-                  <td>
+                  <td data-label="Rows">{c.dataRows}</td>
+                  <td data-label="Matched">
                     {c.matches.length === 0
                       ? 'None'
                       : c.matches

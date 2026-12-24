@@ -1016,6 +1016,65 @@ mark {
   }
 }
 
+@media (max-width: 640px) {
+  /* Each table row becomes a short list, so nothing has to scroll sideways. */
+  .table-wrap {
+    overflow: visible;
+  }
+
+  .table-wrap :is(table, tbody) {
+    display: block;
+  }
+
+  .table-wrap thead {
+    display: none;
+  }
+
+  .table-wrap tr {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.95rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .table-wrap tr:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .table-wrap td {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0;
+    border: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .table-wrap td[data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    font-family: 'Funnel Sans Variable', sans-serif;
+    font-size: 0.9rem;
+    color: var(--ivory-faint);
+  }
+
+  .verdict .table-wrap td[data-label]::before {
+    color: var(--ink);
+  }
+
+  .table-wrap td:not([data-label], .lead) {
+    margin-top: 0.5rem;
+  }
+
+  .table-wrap td.lead {
+    display: block;
+    order: -1;
+    text-align: left;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

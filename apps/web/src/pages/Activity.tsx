@@ -60,8 +60,10 @@ export function Activity() {
                   const { text, link, ref } = describeEvent(item.kind, item.fields, names);
                   return (
                     <tr key={item.id}>
-                      <td className="faint">{item.at.replace('T', ' ').replace('Z', '')}</td>
-                      <td>
+                      <td className="faint" data-label="When (UTC)">
+                        {item.at.replace('T', ' ').replace('Z', '')}
+                      </td>
+                      <td className="lead">
                         {link ? <Link to={link}>{text}</Link> : text}
                         {ref && (
                           <>
@@ -70,7 +72,7 @@ export function Activity() {
                           </>
                         )}
                       </td>
-                      <td>
+                      <td data-label="Transaction">
                         <TxLink hash={item.txHash} />
                       </td>
                     </tr>

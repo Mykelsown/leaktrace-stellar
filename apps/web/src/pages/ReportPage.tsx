@@ -122,11 +122,13 @@ export function ReportPage({ reportId }: { reportId: number }) {
                 <tbody>
                   {report.sightings.map((s) => (
                     <tr key={bytesHex(s.evidence_hash)}>
-                      <td>{formatTime(s.added_at)}</td>
-                      <td>
+                      <td data-label="Added">{formatTime(s.added_at)}</td>
+                      <td data-label="File hash">
                         <Hash value={bytesHex(s.evidence_hash)} />
                       </td>
-                      <td className="mono">{s.source || 'Not given'}</td>
+                      <td className="mono" data-label="Where">
+                        {s.source || 'Not given'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

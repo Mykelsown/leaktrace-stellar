@@ -59,7 +59,7 @@ function Datasets({ session }: { session: Session }) {
               <tbody>
                 {datasets.map((d) => (
                   <tr key={d.draftId}>
-                    <td>
+                    <td className="lead">
                       <strong>{d.name}</strong>
                       {d.datasetId && (
                         <>
@@ -68,11 +68,13 @@ function Datasets({ session }: { session: Session }) {
                         </>
                       )}
                     </td>
-                    <td>{d.rowCount}</td>
-                    <td>
+                    <td data-label="Rows">{d.rowCount}</td>
+                    <td data-label="File hash">
                       <Hash value={d.fileHash} />
                     </td>
-                    <td className="faint">{formatTime(d.createdAt)}</td>
+                    <td className="faint" data-label="Added">
+                      {formatTime(d.createdAt)}
+                    </td>
                     <td>
                       {d.datasetId ? (
                         <Link to={`/owner/datasets/${d.datasetId}`} className="button secondary">
