@@ -1,9 +1,9 @@
 import { Art } from './components/Art';
-import { Address, Link } from './components/ui';
+import { TopBar } from './components/TopBar';
+import { Link } from './components/ui';
 import { WalletWait } from './components/WalletWait';
 import { config, explorerLink } from './config';
 import { parseRoute, usePath, type Route } from './lib/router';
-import { useSession } from './lib/session';
 import { Activity } from './pages/Activity';
 import { Dataset } from './pages/Dataset';
 import { Home } from './pages/Home';
@@ -11,13 +11,6 @@ import { LeakCheck } from './pages/LeakCheck';
 import { Owner } from './pages/Owner';
 import { Partner } from './pages/Partner';
 import { ReportPage } from './pages/ReportPage';
-
-const NAV: { to: string; label: string; pages: Route['page'][] }[] = [
-  { to: '/check', label: 'Leak check', pages: ['check'] },
-  { to: '/owner', label: 'Owner', pages: ['owner', 'dataset'] },
-  { to: '/partner', label: 'Partner', pages: ['partner'] },
-  { to: '/activity', label: 'Activity', pages: ['activity', 'report'] },
-];
 
 function Page({ route }: { route: Route }) {
   switch (route.page) {
@@ -50,54 +43,11 @@ function Page({ route }: { route: Route }) {
   }
 }
 
-function WalletButton() {
-  const { address, session, connect, disconnect, connecting } = useSession();
-  if (!address) {
-    return (
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => void connect()}
-        disabled={connecting}
-      >
-        {connecting ? 'Connecting...' : 'Connect wallet'}
-      </button>
-    );
-  }
-  return (
-    <div className="row account">
-      <span>
-        <Address value={address} link={false} />
-        {session && <span className="sr-only"> signed in</span>}
-      </span>
-      <button type="button" className="secondary" onClick={disconnect}>
-        Disconnect
-      </button>
-    </div>
-  );
-}
-
 export function App() {
   const route = parseRoute(usePath());
   return (
     <>
-      <header className="topbar">
-        <div className="topbar-inner">
-          <Link to="/" className="logo">
-            <img src="/favicon.svg" alt="" width={32} height={32} />
-            LeakTrace
-          </Link>
-          <nav className="nav" aria-label="Main">
-            {NAV.map((item) => (
-              <Link key={item.to} to={item.to} current={item.pages.includes(route.page)}>
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <span className="network-pill">Testnet</span>
-          <WalletButton />
-        </div>
-      </header>
+      <TopBar page={route.page} />
       <main>
         <Page route={route} />
       </main>
