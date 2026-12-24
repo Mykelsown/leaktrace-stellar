@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import flock from '../assets/flock.webp';
+import cages from '../assets/cages.webp';
 import hero from '../assets/hero.webp';
 import trace from '../assets/trace.webp';
 import { Art } from '../components/Art';
@@ -114,9 +114,9 @@ export function Home() {
         <img
           className="hero-art"
           src={hero}
-          alt="A canary perched on a stack of glass data sheets, each with one yellow row"
-          width={1000}
-          height={1150}
+          alt="A canary perched beside an open brass cage, on two leather ledgers"
+          width={960}
+          height={1244}
           fetchPriority="high"
         />
       </section>
@@ -172,11 +172,11 @@ export function Home() {
 
       <section>
         <img
-          className="flock"
-          src={flock}
-          alt="Six birds on a wire. Five are clear glass and one is a yellow canary"
-          width={1500}
-          height={325}
+          className="cages"
+          src={cages}
+          alt="Five brass birdcages on a rail. Four hold a canary. The fifth is open and its canary is out"
+          width={2400}
+          height={947}
           loading="lazy"
         />
         <div className="why">
@@ -212,9 +212,9 @@ export function Home() {
         </div>
         <img
           src={trace}
-          alt="A magnifying glass over rows of data, picking out the one yellow row"
-          width={900}
-          height={659}
+          alt="A magnifying glass over an open ledger, held on the one gold row"
+          width={1100}
+          height={692}
           loading="lazy"
         />
       </section>

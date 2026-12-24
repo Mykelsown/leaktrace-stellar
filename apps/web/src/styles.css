@@ -106,6 +106,7 @@ code,
 }
 
 .art {
+  object-fit: contain;
   display: block;
   filter: drop-shadow(0 14px 14px rgb(11 51 56 / 0.2));
 }
@@ -720,7 +721,7 @@ mark {
   transform: translateY(-6px) rotate(-4deg) scale(1.04);
 }
 
-.flock {
+.cages {
   display: block;
   width: 100%;
   height: auto;
