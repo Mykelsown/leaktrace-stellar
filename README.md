@@ -2,7 +2,7 @@
 
 Share data with partners. If it leaks, prove who leaked it.
 
-![LeakTrace: a canary perched on a stack of glass data sheets](docs/images/home.png)
+![LeakTrace: a canary perched beside an open brass cage, on two leather ledgers](docs/images/home.png)
 
 Live app: **https://leaktrace.mykelsown.workers.dev** (Stellar testnet)
 
