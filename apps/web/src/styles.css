@@ -720,6 +720,10 @@ mark {
   gap: 2.25rem;
 }
 
+.totals {
+  margin: 0.9rem 0 0;
+}
+
 .latest {
   border-left: 1px solid var(--line);
   padding-left: 3rem;

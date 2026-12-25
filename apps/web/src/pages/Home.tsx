@@ -126,15 +126,18 @@ export function Home() {
       </section>
 
       <section className="card framed ledger" aria-label="Live on the ledger">
-        <div className="counts">
-          {(['datasets', 'licenses', 'reports'] as const).map((key) => (
-            <div key={key}>
-              <div className="stat">
-                {counts ? counts[key] : counts === null ? 'n/a' : <Spinner />}
+        <div>
+          <div className="counts">
+            {(['datasets', 'licenses', 'reports'] as const).map((key) => (
+              <div key={key}>
+                <div className="stat">
+                  {counts ? counts[key] : counts === null ? 'n/a' : <Spinner />}
+                </div>
+                <div className="muted">{key === 'reports' ? 'verified leak reports' : key}</div>
               </div>
-              <div className="muted">{key === 'reports' ? 'verified leak reports' : key}</div>
-            </div>
-          ))}
+            ))}
+          </div>
+          <p className="muted totals">Totals across all owners and partners</p>
         </div>
         <div className="latest">
           {latest ? (
