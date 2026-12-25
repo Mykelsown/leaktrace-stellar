@@ -214,7 +214,7 @@ export function Home() {
             a public ledger before release.
           </p>
           <Link to="/check" className="button">
-            Trace the sample leak
+            Check a leaked file
           </Link>
         </div>
         <img

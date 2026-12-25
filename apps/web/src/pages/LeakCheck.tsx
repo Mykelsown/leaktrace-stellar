@@ -1,18 +1,8 @@
 import { useState } from 'react';
 import { Art } from '../components/Art';
-import {
-  ActionButton,
-  Address,
-  Confidence,
-  FileDrop,
-  Hash,
-  Link,
-  Notice,
-  Num,
-} from '../components/ui';
+import { ActionButton, Address, Confidence, FileDrop, Hash, Notice, Num } from '../components/ui';
 import { api, ApiError, type PublicLeakCheck } from '../lib/api';
 import { percent, plural } from '../lib/format';
-import { loadSample, sample as seededSample, type Sample } from '../lib/sample';
 
 const KIND_LABEL: Record<string, string> = {
   name: 'name',
@@ -25,20 +15,18 @@ const KIND_LABEL: Record<string, string> = {
   text: 'text',
 };
 
-export function LeakCheck({ sample = seededSample }: { sample?: Sample | undefined }) {
+export function LeakCheck() {
   const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [result, setResult] = useState<PublicLeakCheck>();
 
-  async function check(target: () => Promise<File>) {
+  async function check(target: File) {
     setBusy(true);
     setError(undefined);
     setResult(undefined);
     try {
-      const chosen = await target();
-      setFile(chosen);
-      setResult(await api.leakCheck(chosen));
+      setResult(await api.leakCheck(target));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'The check failed. Please try again.');
     } finally {
@@ -63,7 +51,7 @@ export function LeakCheck({ sample = seededSample }: { sample?: Sample | undefin
         <FileDrop file={file} onFile={(f) => (setFile(f), setResult(undefined))} />
         <div className="row">
           <ActionButton
-            onClick={() => file && void check(async () => file)}
+            onClick={() => file && void check(file)}
             busy={busy}
             disabled={!file}
             busyLabel="Checking..."
@@ -71,30 +59,6 @@ export function LeakCheck({ sample = seededSample }: { sample?: Sample | undefin
             Check this file
           </ActionButton>
         </div>
-        {sample && (
-          <div className="row">
-            <span className="muted">No file to hand?</span>
-            <ActionButton
-              variant="secondary"
-              disabled={busy}
-              onClick={() => void check(() => loadSample(sample))}
-            >
-              Try the sample leak
-            </ActionButton>
-            <a href={sample.url} download="sample-leak.csv">
-              Download sample leak
-            </a>
-            <span className="faint">
-              Invented data: a disguised copy of one partner's {sample.dataset} file.
-              {sample.reportId !== undefined && (
-                <>
-                  {' '}
-                  <Link to={`/reports/${sample.reportId}`}>See its leak report</Link>.
-                </>
-              )}
-            </span>
-          </div>
-        )}
         {error && <Notice tone="bad">{error}</Notice>}
       </div>
 
