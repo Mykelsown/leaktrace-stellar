@@ -8,22 +8,24 @@ Live app: **https://leaktrace.mykelsown.workers.dev** (Stellar testnet)
 
 When a customer file shared with delivery firms, credit bureaus and vendors turns up for sale, every partner says "not us". LeakTrace gives each partner their own copy with a few realistic fake rows (canaries) that exist nowhere else, and commits to those rows on Stellar before the copy is released. When a file leaks, the canaries in it name the copy it came from, and the contract accepts a report only if the revealed canaries match what was committed.
 
-## Try it in two minutes
+## Try it
 
-No wallet needed:
+You add records by signing in with a wallet and approving each Stellar transaction yourself. You need two testnet accounts in a wallet that can sign messages (Varial, xBull, LOBSTR or Hana), one as the owner and one as the partner, and a CSV of at least 20 rows with invented people.
 
-1. Open [Leak check](https://leaktrace.mykelsown.workers.dev/check) and press **Try the sample leak**. The file is a disguised copy of one partner's **Loan Applicants 2026** file: no header, columns reordered, phone numbers reformatted, 30% of the applicants removed and unrelated rows mixed in.
-2. It traces to **Collections Agency**. Follow the link to its report, which is read straight from the ledger.
-3. To check that without trusting us, download the sample, press **Verify this yourself** on the report and choose the file. Your browser compares it with the digests on the ledger.
-4. Open [Activity](https://leaktrace.mykelsown.workers.dev/activity) for the contract's events.
+1. **Owner:** open [Owner](https://leaktrace.mykelsown.workers.dev/owner), sign in, register the CSV and license a copy to the partner's address.
+2. **Partner:** switch accounts, open [Partner](https://leaktrace.mykelsown.workers.dev/partner), claim the copy and download it.
+3. **Anyone, no wallet:** drop that copy on [Leak check](https://leaktrace.mykelsown.workers.dev/check). It names the partner, even after you rename columns or remove rows.
+4. **Owner:** open the dataset, check the leaked file there and file the report.
 
-To go through it as an owner, connect a testnet wallet that can sign messages (Varial, xBull, LOBSTR or Hana), register a CSV of at least 20 rows, and license a copy to a second account.
+New records show on the home page and on [Activity](https://leaktrace.mykelsown.workers.dev/activity) within seconds, without reloading.
+
+To look around without a wallet, open [leak report 1](https://leaktrace.mykelsown.workers.dev/reports/1), which is read straight from the ledger. To check it without trusting us, download [the leaked file](demo/data/sample-leak.csv), press **Verify this yourself** on the report and choose the file. Your browser compares it with the digests on the ledger.
 
 ## Screenshots
 
-**Leak check.** The disguised sample file traces to one partner.
+**Leak check.** A disguised leaked file traces to one partner.
 
-![Leak check: the sample file traced to Collections Agency with 99.8% confidence](docs/images/check.png)
+![Leak check: a leaked file traced to Collections Agency with 99.8% confidence](docs/images/check.png)
 
 **Leak report.** Read from the ledger, with the partner's response.
 
@@ -35,13 +37,13 @@ To go through it as an owner, connect a testnet wallet that can sign messages (V
 
 **Activity.** The contract's events, each linked to its transaction.
 
-![Activity: the demo's events with links to their transactions](docs/images/activity.png)
+![Activity: the contract's events with links to their transactions](docs/images/activity.png)
 
 ## On Stellar testnet
 
 Contract: [`CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7`](https://stellar.expert/explorer/testnet/contract/CAKMIBCVHKTR4IXI7XZM2XYID6RCZQSFIT6MCDK2HFJVGT27IUEUYGZ7)
 
-Every step of the demo is a real transaction. Open any of them on stellar.expert:
+These are the first records on the contract. Each one is a real transaction; open any of them on stellar.expert:
 
 | What happened                                        | Signed by          | Transaction                                                                                                             |
 | ---------------------------------------------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
@@ -89,11 +91,11 @@ A license can be revoked, which stops downloads. A license revoked after its cop
 
 ## What is real and what is simulated
 
-|              |                                                                                                                                                    |
-| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Real         | The contract on testnet, every transaction, canary generation, matching, encryption, wallet sign-in                                                |
-| Simulated    | The demo's three datasets, its companies and the leak. All people are invented; the accounts are throwaway testnet accounts run by the seed script |
-| Not included | Searching the internet for leaks. You bring the suspicious file. No AI is used                                                                     |
+|              |                                                                                                                                                      |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Real         | The contract on testnet, every transaction, canary generation, matching, encryption, wallet sign-in                                                  |
+| Simulated    | The first three datasets, their companies and the leak: a script made those records from throwaway testnet accounts. All people in them are invented |
+| Not included | Searching the internet for leaks. You bring the suspicious file. No AI is used                                                                       |
 
 ## Run it yourself
 
