@@ -105,6 +105,22 @@ export function Address({ value, link = true }: { value: string; link?: boolean 
   );
 }
 
+/** For an empty owner or partner page: whose records it shows, what to do, and where the rest are. */
+export function OnlyYours({ address, children }: { address: string; children: ReactNode }) {
+  return (
+    <>
+      <p className="muted">
+        This page shows only your wallet's records. You are signed in as <Address value={address} />
+        . {children}
+      </p>
+      <p className="muted">
+        Recent records from every wallet are public on the <Link to="/activity">Activity page</Link>
+        .
+      </p>
+    </>
+  );
+}
+
 export function Hash({ value }: { value: string }) {
   return (
     <span className="mono" title={value}>

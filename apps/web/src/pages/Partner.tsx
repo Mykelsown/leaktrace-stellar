@@ -9,6 +9,7 @@ import {
   Link,
   Notice,
   Num,
+  OnlyYours,
   Spinner,
   StatusBadge,
   TxLink,
@@ -50,10 +51,9 @@ function PartnerView({ session }: { session: Session }) {
   if (licenses.length === 0) {
     return (
       <div className="card">
-        <p className="muted">
-          No licenses have been issued to <Address value={session.address} /> yet. Ask the data
-          owner to license a copy to this wallet address.
-        </p>
+        <OnlyYours address={session.address}>
+          This wallet has no licenses yet. Ask the data owner to license a copy to it.
+        </OnlyYours>
       </div>
     );
   }

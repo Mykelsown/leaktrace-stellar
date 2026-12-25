@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { Art } from '../components/Art';
 import { SignInGate } from '../components/SignInGate';
-import { ActionButton, FileDrop, Hash, Link, Notice, Num, Spinner, TxLink } from '../components/ui';
+import {
+  ActionButton,
+  FileDrop,
+  Hash,
+  Link,
+  Notice,
+  Num,
+  OnlyYours,
+  Spinner,
+  TxLink,
+} from '../components/ui';
 import { api, ApiError, type DatasetSummary, type Session } from '../lib/api';
 import { describeChainError, hexBuffer, write } from '../lib/chain';
 import { byteLength, formatTime, plural } from '../lib/format';
@@ -43,7 +53,11 @@ function Datasets({ session }: { session: Session }) {
         <h2>Your datasets</h2>
         {error && <Notice tone="bad">{error}</Notice>}
         {!datasets && !error && <Spinner />}
-        {datasets?.length === 0 && <p className="muted">No datasets yet. Register one above.</p>}
+        {datasets?.length === 0 && (
+          <OnlyYours address={session.address}>
+            This wallet has no datasets yet. Register one above.
+          </OnlyYours>
+        )}
         {datasets && datasets.length > 0 && (
           <div className="table-wrap">
             <table>
