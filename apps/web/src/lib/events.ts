@@ -201,14 +201,16 @@ export function ledgerSlices(oldest: number, latest: number): [number, number][]
 /**
  * Recent events, newest first. Testnet RPC keeps only a recent window of ledgers (about
  * a week), so older activity is read on the explorer instead. The RPC scans a limited
- * range per request, so the window is read as slices in parallel.
+ * range per request, so the window is read as slices in parallel. Pass `since` to read only
+ * the ledgers from that one on.
  */
 export async function recentActivity(
+  since = 0,
   limit = 100,
-): Promise<{ items: ActivityItem[]; oldestLedger: number }> {
+): Promise<{ items: ActivityItem[]; latestLedger: number }> {
   const server = new rpc.Server(config.rpcUrl);
   const health = await withRetry(() => server.getHealth());
-  const oldestLedger = health.oldestLedger + 1;
+  const oldestLedger = Math.max(health.oldestLedger + 1, since);
   const filters = [{ type: 'contract' as const, contractIds: [config.contractId] }];
 
   const readSlice = async ([startLedger, endLedger]: [number, number]) => {
@@ -231,5 +233,12 @@ export async function recentActivity(
       const { kind, fields } = decodeEvent(event.topic, event.value);
       return { id: event.id, kind, fields, txHash: event.txHash, at: event.ledgerClosedAt };
     });
-  return { items, oldestLedger };
+  return { items, latestLedger: health.latestLedger };
+}
+
+/** Adds newly read events to those already listed, newest first, each once. */
+export function withNewer(listed: ActivityItem[], newer: ActivityItem[]): ActivityItem[] {
+  const known = new Set(listed.map((item) => item.id));
+  const added = newer.filter((item) => !known.has(item.id));
+  return added.length === 0 ? listed : [...added, ...listed];
 }

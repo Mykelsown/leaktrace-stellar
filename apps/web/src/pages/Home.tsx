@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import cages from '../assets/cages.webp';
 import heroStill from '../assets/hero-still.webp';
 import hero from '../assets/hero.webp';
@@ -8,6 +8,7 @@ import { Link, Num, Spinner } from '../components/ui';
 import { explorerLink } from '../config';
 import { reads, type Counts, type Dataset, type License, type Report } from '../lib/chain';
 import { formatTime, percent } from '../lib/format';
+import { useRefresh } from '../lib/use-refresh';
 
 const STATS = [
   {
@@ -69,24 +70,25 @@ export function Home() {
   const [counts, setCounts] = useState<Counts | null>();
   const [latest, setLatest] = useState<Latest | null>();
 
-  useEffect(() => {
-    reads
-      .counts()
-      .then(async (c) => {
-        setCounts(c);
-        if (c.reports === 0) return setLatest(null);
-        const report = await reads.report(c.reports);
-        if (!report) return setLatest(null);
-        const license = await reads.license(report.license_id);
-        const dataset = license && (await reads.dataset(license.dataset_id));
-        setLatest({ report, ...(license ? { license } : {}), ...(dataset ? { dataset } : {}) });
-      })
-      .catch(() => {
-        // Keep the counts if only the latest report could not be read.
-        setCounts((c) => c ?? null);
-        setLatest(null);
-      });
-  }, []);
+  // New records appear by themselves. A failed refresh keeps what is already on screen.
+  const shownReport = useRef(0);
+  useRefresh(async () => {
+    try {
+      const c = await reads.counts();
+      setCounts(c);
+      if (c.reports === 0) return setLatest(null);
+      if (c.reports === shownReport.current) return;
+      const report = await reads.report(c.reports);
+      if (!report) return;
+      const license = await reads.license(report.license_id);
+      const dataset = license && (await reads.dataset(license.dataset_id));
+      setLatest({ report, ...(license ? { license } : {}), ...(dataset ? { dataset } : {}) });
+      shownReport.current = c.reports;
+    } catch {
+      setCounts((c) => c ?? null);
+      setLatest((l) => l ?? null);
+    }
+  });
 
   return (
     <div className="home">

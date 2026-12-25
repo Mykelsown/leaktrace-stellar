@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Art } from '../components/Art';
 import { Link, Notice, Spinner, TxLink } from '../components/ui';
 import { explorerLink } from '../config';
@@ -7,24 +7,38 @@ import {
   describeEvent,
   namesFor,
   recentActivity,
+  withNewer,
   type ActivityItem,
   type Names,
 } from '../lib/events';
+import { useRefresh } from '../lib/use-refresh';
+
+/** Ledgers read again on each refresh, because the network's servers can be a little apart. */
+const OVERLAP_LEDGERS = 10;
 
 export function Activity() {
   const [items, setItems] = useState<ActivityItem[]>();
   const [names, setNames] = useState<Names>();
   const [error, setError] = useState<string>();
 
-  useEffect(() => {
-    recentActivity()
-      .then(async (r) => {
-        // The events first; the names behind their numbers fill in as they arrive.
-        setItems(r.items);
-        setNames(await namesFor(r.items, reads));
-      })
-      .catch((e: unknown) => setError(describeChainError(e)));
-  }, []);
+  // The whole window once, then only what is new, so new records appear by themselves.
+  const shown = useRef<{ items: ActivityItem[]; latestLedger: number }>(undefined);
+  useRefresh(async () => {
+    try {
+      const before = shown.current;
+      const read = await recentActivity(before && before.latestLedger - OVERLAP_LEDGERS);
+      const all = withNewer(before?.items ?? [], read.items);
+      shown.current = { items: all, latestLedger: read.latestLedger };
+      setError(undefined);
+      if (before && all === before.items) return;
+      // The events first; the names behind their numbers fill in as they arrive.
+      setItems(all);
+      setNames(await namesFor(all, reads));
+    } catch (e) {
+      // A failed refresh keeps the list; only a failed first read has nothing to show.
+      if (!shown.current) setError(describeChainError(e));
+    }
+  });
 
   return (
     <div className="stack">
