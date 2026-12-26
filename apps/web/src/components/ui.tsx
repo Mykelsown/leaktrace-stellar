@@ -114,8 +114,7 @@ export function OnlyYours({ address, children }: { address: string; children: Re
         . {children}
       </p>
       <p className="muted">
-        Recent records from every wallet are public on the <Link to="/activity">Activity page</Link>
-        .
+        Every wallet's records are public on the <Link to="/activity">Activity page</Link>.
       </p>
     </>
   );

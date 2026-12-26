@@ -3,6 +3,7 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reads, type Counts, type Dataset, type License, type Report } from '../src/lib/chain';
 import * as events from '../src/lib/events';
+import * as history from '../src/lib/history';
 import { REFRESH_MS } from '../src/lib/use-refresh';
 import { Activity } from '../src/pages/Activity';
 import { Home } from '../src/pages/Home';
@@ -33,6 +34,7 @@ beforeEach(() => {
     confidence_bps: 9_900,
     filed_at: 1_798_000_000n,
   } as unknown as Report);
+  vi.spyOn(history, 'pastActivity').mockResolvedValue([]);
 });
 afterEach(() => {
   cleanup();
@@ -91,11 +93,36 @@ describe('new records', () => {
       .mockResolvedValue({ items: [item('c', 3), item('b', 2)], latestLedger: 504 });
     const { container } = render(<Activity />);
     await settle();
-    expect(screen.getByText(/No activity/)).toBeTruthy();
+    expect(screen.getByText('No records yet.')).toBeTruthy();
     await settle(REFRESH_MS);
     expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
     await settle(REFRESH_MS);
     expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
     expect(recent.mock.calls.map(([since]) => since)).toEqual([undefined, 490, 492]);
+  });
+
+  it('are followed by the older ones, which are asked for again if they could not be read', async () => {
+    const item = (dataset_id: number, at: string) => ({
+      id: at,
+      kind: 'dataset_registered',
+      fields: { dataset_id },
+      txHash: `tx${dataset_id}`,
+      at,
+    });
+    const recent = item(2, '2026-12-25T10:00:00Z');
+    vi.spyOn(events, 'recentActivity').mockResolvedValue({ items: [recent], latestLedger: 500 });
+    const past = vi
+      .mocked(history.pastActivity)
+      .mockRejectedValueOnce(new Error('Horizon answered 503'))
+      .mockResolvedValue([recent, item(1, '2026-09-01T10:00:00Z')]);
+    const { container } = render(<Activity />);
+    await settle();
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(screen.getByText(/older than a week could not be read/)).toBeTruthy();
+    await settle(60_000);
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+    await settle(120_000);
+    expect(past).toHaveBeenCalledTimes(2);
   });
 });
