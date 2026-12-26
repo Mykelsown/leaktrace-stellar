@@ -12,6 +12,10 @@ vi.mock('../src/lib/chain', () => ({
   reads: { counts: vi.fn(), report: vi.fn(), license: vi.fn(), dataset: vi.fn() },
 }));
 
+vi.mock('../src/lib/records', () => ({
+  recordReader: () => ({ dataset: async () => ({ name: 'Members 2026' }) }),
+}));
+
 const counts = (datasets: number, licenses: number, reports: number) =>
   ({ datasets, licenses, reports }) as Counts;
 const settle = (ms = 0) => act(() => vi.advanceTimersByTimeAsync(ms));

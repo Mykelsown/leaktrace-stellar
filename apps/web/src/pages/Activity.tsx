@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Art } from '../components/Art';
 import { Link, Notice, Spinner, TxLink } from '../components/ui';
 import { explorerLink } from '../config';
-import { describeChainError, reads } from '../lib/chain';
+import { describeChainError } from '../lib/chain';
 import {
   describeEvent,
   namesFor,
@@ -11,6 +11,7 @@ import {
   type ActivityItem,
   type Names,
 } from '../lib/events';
+import { recordReader } from '../lib/records';
 import { useRefresh } from '../lib/use-refresh';
 
 /** Ledgers read again on each refresh, because the network's servers can be a little apart. */
@@ -20,6 +21,7 @@ export function Activity() {
   const [items, setItems] = useState<ActivityItem[]>();
   const [names, setNames] = useState<Names>();
   const [error, setError] = useState<string>();
+  const [records] = useState(recordReader);
 
   // The whole window once, then only what is new, so new records appear by themselves.
   const shown = useRef<{ items: ActivityItem[]; latestLedger: number }>(undefined);
@@ -33,7 +35,7 @@ export function Activity() {
       if (before && all === before.items) return;
       // The events first; the names behind their numbers fill in as they arrive.
       setItems(all);
-      setNames(await namesFor(all, reads));
+      setNames(await namesFor(all, records));
     } catch (e) {
       // A failed refresh keeps the list; only a failed first read has nothing to show.
       if (!shown.current) setError(describeChainError(e));
