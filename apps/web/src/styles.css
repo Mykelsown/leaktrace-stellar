@@ -619,6 +619,16 @@ summary {
   width: fit-content;
 }
 
+/* A choice of a few options; the chosen one is gold. */
+.filters {
+  gap: 0.55rem;
+  margin-bottom: 1.1rem;
+}
+
+.filters button {
+  padding: 0.55rem 1.05rem;
+}
+
 /* Tables */
 
 table {
@@ -1048,6 +1058,22 @@ mark {
   .table-wrap td:not([data-label], .lead) > :is(button, .button) {
     flex: 1 1 auto;
     justify-content: center;
+  }
+
+  /* Three options, then two, with even edges at every width. */
+  .filters {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .filters button {
+    grid-column: span 2;
+    padding-inline: 0.25rem;
+    white-space: nowrap;
+  }
+
+  .filters button:nth-child(n + 4) {
+    grid-column: span 3;
   }
 
   .score {

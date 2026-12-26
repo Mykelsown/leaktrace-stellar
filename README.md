@@ -35,7 +35,7 @@ To look around without a wallet, open [leak report 1](https://leaktrace.mykelsow
 
 ![Verify this yourself: every canary the report claims is confirmed, and the file is the one the report names](docs/images/verify.png)
 
-**Activity.** The contract's events, each linked to its transaction.
+**Activity.** Every record on the contract, each linked to its transaction. Buttons above the list narrow it to the past 24 hours, week, month or 3 months.
 
 ![Activity: the contract's events with links to their transactions](docs/images/activity.png)
 

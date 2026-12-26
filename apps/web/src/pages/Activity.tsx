@@ -11,8 +11,10 @@ import {
   type ActivityItem,
   type Names,
 } from '../lib/events';
+import { plural } from '../lib/format';
 import { pastActivity, withPast } from '../lib/history';
 import { recordReader } from '../lib/records';
+import { RANGES, rangeFrom, startOf, type RangeKey } from '../lib/time-range';
 import { useRefresh } from '../lib/use-refresh';
 
 /** Ledgers read again on each refresh, because the network's servers can be a little apart. */
@@ -20,12 +22,16 @@ const OVERLAP_LEDGERS = 10;
 /** How long to wait before asking for the older records again when they could not be read. */
 const RETRY_PAST_MS = 60_000;
 
+const utc = (at: string) => at.replace('T', ' ').replace('Z', '');
+
 export function Activity() {
   const [recent, setRecent] = useState<ActivityItem[]>();
   const [past, setPast] = useState<ActivityItem[]>();
   const [pastFailed, setPastFailed] = useState(false);
   const [names, setNames] = useState<Names>();
   const [error, setError] = useState<string>();
+  const [range, setRange] = useState(() => rangeFrom(window.location.search));
+  const [now, setNow] = useState(() => Date.now());
   const [records] = useState(recordReader);
 
   // The network's recent window once, then only what is new, so new records appear by themselves.
@@ -37,6 +43,7 @@ export function Activity() {
       const items = withNewer(before?.items ?? [], read.items);
       shown.current = { items, latestLedger: read.latestLedger };
       setError(undefined);
+      setNow(Date.now());
       setRecent(items);
     } catch (e) {
       // A failed refresh keeps the list; only a failed first read has nothing to show.
@@ -68,8 +75,19 @@ export function Activity() {
     };
   }, [recent, past, records]);
 
-  const items = recent || past ? withPast(recent ?? [], past ?? []) : undefined;
-  const waiting = (!recent && !error) || (!past && !pastFailed);
+  const choose = (key: RangeKey) => {
+    setRange(key);
+    // Kept in the address, so coming back from a report finds the same list.
+    window.history.replaceState(null, '', key === 'all' ? '/activity' : `/activity?past=${key}`);
+  };
+
+  const all = recent || past ? withPast(recent ?? [], past ?? []) : undefined;
+  const start = startOf(range, now);
+  const items = all?.filter((item) => Date.parse(item.at) >= start);
+  const newest = all?.[0];
+  // The network's own window covers a day or a week, unless there is nothing in it.
+  const needsPast = (range !== 'day' && range !== 'week') || !newest;
+  const waiting = (!recent && !error) || (needsPast && !past && !pastFailed);
 
   return (
     <div className="stack">
@@ -86,14 +104,35 @@ export function Activity() {
         </p>
       </div>
       <div className="card">
+        <div className="row filters" role="group" aria-label="How far back to show records">
+          {RANGES.map(({ key, label }) => (
+            <button
+              key={key}
+              type="button"
+              className={key === range ? undefined : 'secondary'}
+              aria-pressed={key === range}
+              onClick={() => choose(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         {error && <Notice tone="bad">{error}</Notice>}
-        {pastFailed && (
+        {needsPast && pastFailed && (
           <Notice tone="warn">
             Records older than a week could not be read just now. This page tries again every
             minute.
           </Notice>
         )}
-        {past && items?.length === 0 && <p className="muted">No records yet.</p>}
+        {items && (newest || past) && (
+          <p className="muted" role="status">
+            {items.length > 0
+              ? plural(items.length, 'record')
+              : newest
+                ? `No records in the ${RANGES.find((r) => r.key === range)!.words}. The latest one is from ${utc(newest.at)} UTC.`
+                : 'No records yet.'}
+          </p>
+        )}
         {items && items.length > 0 && (
           <div className="table-wrap">
             <table>
@@ -110,7 +149,7 @@ export function Activity() {
                   return (
                     <tr key={item.txHash + item.id}>
                       <td className="faint" data-label="When (UTC)">
-                        {item.at.replace('T', ' ').replace('Z', '')}
+                        {utc(item.at)}
                       </td>
                       <td className="lead">
                         {link ? <Link to={link}>{text}</Link> : text}
